@@ -2473,15 +2473,23 @@ set: function (v) { this.real[p] = v; }
 });
 });
 var SP = ScaledCtx.prototype;
-SP.reset = function () { this.t = [1, 1, 0, 0]; this.stack = []; };
+SP.reset = function () { this.t = [1, 1, 0, 0]; this.stack = []; this.sizeMode = 'edge'; };
 SP.mapX = function (x) { return Math.round((this.t[2] + this.t[0] * x) * S); };
 SP.mapY = function (y) { return Math.round((this.t[3] + this.t[1] * y) * S); };
 SP.mapRect = function (x, y, w, h) {
+if (this.sizeMode === 'constant') return this.mapRectConstant(x, y, w, h);
 var x0 = this.mapX(x), x1 = this.mapX(x + w), y0 = this.mapY(y), y1 = this.mapY(y + h);
 var r = { x: Math.min(x0, x1), y: Math.min(y0, y1), w: Math.abs(x1 - x0), h: Math.abs(y1 - y0), flipX: x1 < x0, flipY: y1 < y0 };
 if (r.w === 0 && w !== 0) r.w = 1;
 if (r.h === 0 && h !== 0) r.h = 1;
 return r;
+};
+SP.mapRectConstant = function (x, y, w, h) {
+var sw = this.t[0] * w, sh = this.t[1] * h;
+var rw = w === 0 ? 0 : Math.max(1, Math.round(Math.abs(sw) * S));
+var rh = h === 0 ? 0 : Math.max(1, Math.round(Math.abs(sh) * S));
+var px = this.mapX(x), py = this.mapY(y);
+return { x: sw < 0 ? px - rw : px, y: sh < 0 ? py - rh : py, w: rw, h: rh, flipX: sw < 0, flipY: sh < 0 };
 };
 SP.withScaledTransform = function (fn) {
 var t = this.t, real = this.real;
@@ -4458,36 +4466,46 @@ if (dog.ageDays < 30) return 'puppy';
 if (dog.ageDays >= 210) return 'senior';
 return 'adult';
 }
+var dogMoods = [];
+function moodFor(dog, yardAsleep) {
+var n = dog.needs;
+if (dog.health === 'DECEASED') return 'DECEASED';
+if (dog.health === 'CRITICAL') return 'CRITICAL';
+if (dog.health === 'SICK') return 'SICK';
+if (dog.overfedSec > 30) return 'OVERFED';
+if (dog.overfedSec > 0 || yardAsleep) return 'SLEEPING';
+if (state.zoomiesTimer > 0) return 'ZOOMIES';
+if (dog.health === 'VERY_WEAK' || dog.health === 'WEAK') return dog.health;
+if (dog.health === 'HUNGRY') return 'HUNGRY';
+var lowCount = (n.hunger < 15 ? 1 : 0) + (n.fun < 15 ? 1 : 0) + (n.energy < 15 ? 1 : 0) + (n.love < 15 ? 1 : 0);
+if (lowCount >= 2) return 'SULKING';
+if (n.hunger < 30) return 'HUNGRY';
+if (n.energy < 25) return 'DROWSY';
+if (n.fun < 30) return 'BORED';
+if (n.love < 30) return 'LONELY';
+if (n.hunger >= 80 && n.fun >= 80 && n.energy >= 80 && n.love >= 80) return 'ECSTATIC';
+return 'HAPPY';
+}
 function evaluateMood() {
 var dog = activeDog();
 syncMealDay(dog);
 var n = dog.needs;
-if (dog.health === 'DECEASED') { state.mood = 'DECEASED'; return state.mood; }
-if (dog.health === 'CRITICAL') { state.mood = 'CRITICAL'; return state.mood; }
-if (dog.health === 'SICK') { state.mood = 'SICK'; return state.mood; }
-if (dog.overfedSec > 30) { state.mood = 'OVERFED'; return state.mood; }
-if (dog.overfedSec > 0) { state.mood = 'SLEEPING'; return state.mood; }
-var inWindow = isInSleepWindow(state.simMinutes);
+var shaky = dog.health === 'DECEASED' || dog.health === 'CRITICAL' || dog.health === 'SICK' || dog.overfedSec > 0;
+if (!shaky) {
 var petAct = (K.pet && K.pet.data) ? K.pet.data.action : 'idle';
 if (n.energy < 10 && petAct === 'idle' && !(state.postFlopGraceSec > 0) && !(state.focus && state.focus.active)) {
 state.autoNap = true;
 }
 if (state.autoNap && n.energy >= 35) state.autoNap = false;
-var nightOrAuto = (inWindow || state.autoNap) && state.wakeOverrideSec <= 0 && !(state.focus && state.focus.active);
-if (nightOrAuto || (state.idleNap && !(state.focus && state.focus.active))) { state.mood = 'SLEEPING'; return state.mood; }
-if (state.zoomiesTimer > 0) { state.mood = 'ZOOMIES'; return state.mood; }
-if (dog.health === 'VERY_WEAK' || dog.health === 'WEAK') { state.mood = dog.health; return state.mood; }
-if (dog.health === 'HUNGRY') { state.mood = 'HUNGRY'; return state.mood; }
-var lowCount = (n.hunger < 15 ? 1 : 0) + (n.fun < 15 ? 1 : 0) + (n.energy < 15 ? 1 : 0) + (n.love < 15 ? 1 : 0);
-if (lowCount >= 2) { state.mood = 'SULKING'; return state.mood; }
-if (n.hunger < 30) state.mood = 'HUNGRY';
-else if (n.energy < 25) state.mood = 'DROWSY';
-else if (n.fun < 30) state.mood = 'BORED';
-else if (n.love < 30) state.mood = 'LONELY';
-else if (n.hunger >= 80 && n.fun >= 80 && n.energy >= 80 && n.love >= 80) state.mood = 'ECSTATIC';
-else state.mood = 'HAPPY';
+}
+var focusOn = !!(state.focus && state.focus.active);
+var nightOrAuto = (isInSleepWindow(state.simMinutes) || state.autoNap) && state.wakeOverrideSec <= 0 && !focusOn;
+var yardAsleep = nightOrAuto || (state.idleNap && !focusOn);
+dogMoods = state.dogs.map(function (d) { return moodFor(d, yardAsleep); });
+state.mood = dogMoods[state.dogs.indexOf(dog)] || moodFor(dog, yardAsleep);
 return state.mood;
 }
+function moodOf(idx) { return dogMoods[idx] || state.mood; }
 function tickDogHours(dog, hours, inSleep) {
 if (dog.health === 'DECEASED') return;
 syncMealDay(dog);
@@ -4532,13 +4550,10 @@ if (K.focus && K.focus.tick) K.focus.tick(dt, state);
 if (K.social && K.social.tick) K.social.tick(dt);
 if (K.events && K.events.tick) K.events.tick(state);
 var hours = (dt * state.timeWarp) / 3600;
-var sleeping = (state.mood === 'SLEEPING');
-for (var i = 0; i < state.dogs.length; i++) tickDogHours(state.dogs[i], hours, sleeping);
-if (sleeping) {
+for (var i = 0; i < state.dogs.length; i++) tickDogHours(state.dogs[i], hours, moodOf(i) === 'SLEEPING');
 for (var j = 0; j < state.dogs.length; j++) {
 var en = state.dogs[j].needs;
-if (state.dogs[j].health !== 'DECEASED') en.energy = clamp(en.energy + 1.2 * dt, 0, 100);
-}
+if (moodOf(j) === 'SLEEPING' && state.dogs[j].health !== 'DECEASED') en.energy = clamp(en.energy + 1.2 * dt, 0, 100);
 }
 evaluateMood();
 saveTimer += dt;
@@ -4607,7 +4622,7 @@ K.state = {
 get: function () { return state; },
 activeDog: activeDog, makeDog: store.makeDog,
 tick: tick, tickDogHours: tickDogHours,
-evaluateMood: evaluateMood, applyDelta: applyDelta,
+evaluateMood: evaluateMood, moodOf: moodOf, applyDelta: applyDelta,
 getHappiness: getHappiness, getGrowthStage: getGrowthStage,
 addLog: addLog, getGreetingText: getGreetingText, markDailyGreet: markDailyGreet,
 isInSleepWindow: isInSleepWindow, formatSimTime: formatSimTime,
@@ -4942,7 +4957,7 @@ var pet = W.pet.data;
 if (!dog || dog.health === 'DECEASED') return false;
 var mins = (minutes === 50) ? 50 : 25;
 var f = ensure(st);
-W.pet.clearActiveSeq();
+W.pet.clearActiveSeq(); W.pet.data.queuedBall = null;
 if (W.pairPlay) W.pairPlay.clear();
 if (W.seasons && W.seasons.clearVisitor) W.seasons.clearVisitor();
 st.idleNap = false;
@@ -5847,28 +5862,57 @@ var P = W.PAL;
 var COLLECTIBLES = ['Pinecone', 'Shiny Cap', 'Golden Ball', 'Rubber Duck', 'Sea Glass', 'Tiny Crown', 'Acorn'];
 var steerInput = 0;
 var nudgeTimer = 0;
+function actorIdx(actor) { return (W.dog2 && actor === W.dog2.actor) ? 1 : 0; }
+function sayFor(actor, text, dur) { if (actorIdx(actor) === 1) W.dog2.say(text, dur); else W.pet.say(text, dur); }
+function walker() {
+var p = W.pet && W.pet.data;
+if (p && p.action === 'walk' && p.walk) return p;
+var st = W.state && W.state.get();
+var a = W.dog2 && W.dog2.actor;
+if (a && st && st.dogs.length > 1 && a.action === 'walk' && a.walk) return a;
+return null;
+}
+function canFollow(dog, actor) {
+if (!dog || dog.health === 'DECEASED' || dog.health === 'SICK' || dog.health === 'CRITICAL' || dog.health === 'VERY_WEAK') return false;
+if (dog.overfedSec > 0 || actor.action === 'tired_flop' || actor.action === 'overfed') return false;
+return true;
+}
+function follow(follower, wkr, dt, baseY) {
+var wk = wkr.walk;
+follower.sleepState = 'out';
+var walkDir = wkr.dir < 0 ? -1 : 1;
+follower.walkAlong = !wk.sniffing;
+var wantX = Math.max(6, Math.min(66, wkr.x + (walkDir > 0 ? -17 : 17)));
+follower.dir = Math.abs(wantX - follower.x) > 1.5 ? (wantX > follower.x ? 1 : -1) : walkDir;
+follower.x += (wantX - follower.x) * Math.min(1, dt * 3);
+follower.tx = follower.x;
+follower.y += (baseY - follower.y) * Math.min(1, dt * 4);
+follower.action = 'idle';
+follower.actionTimer = 0;
+}
 function setSteer(val) {
 var n = Number(val);
 if (isNaN(n)) n = 0;
 var prev = steerInput;
 steerInput = Math.max(-1, Math.min(1, n));
 nudgeTimer = 0;
-if (W.pet && W.pet.data && W.pet.data.walk) {
-W.pet.data.walk.steer = steerInput;
+var wkr = walker();
+if (wkr) {
+wkr.walk.steer = steerInput;
 if (Math.abs(steerInput) >= 0.25 && (Math.sign(steerInput) !== Math.sign(prev) || Math.abs(prev) < 0.25)) {
-W.pet.say(steerInput < 0 ? 'LEFT!' : 'RIGHT!', 1.2);
+sayFor(wkr, steerInput < 0 ? 'LEFT!' : 'RIGHT!', 1.2);
 }
 }
 }
 function nudgeSteer(dir) {
-var pet = W.pet && W.pet.data;
-if (!pet || pet.action !== 'walk' || !pet.walk) return false;
+var pet = walker();
+if (!pet) return false;
 steerInput = dir < 0 ? -0.9 : 0.9;
 nudgeTimer = 0.85;
 pet.dir = dir < 0 ? -1 : 1;
 pet.x = Math.max(12, Math.min(56, pet.x + (dir < 0 ? -8 : 8)));
 pet.walk.steer = steerInput;
-W.pet.say(dir < 0 ? 'LEFT!' : 'RIGHT!', 1.2);
+sayFor(pet, dir < 0 ? 'LEFT!' : 'RIGHT!', 1.2);
 return true;
 }
 function triggerSniffNow(pet) {
@@ -5876,43 +5920,50 @@ if (!pet.walk || pet.walk.sniffing) return;
 pet.walk.sniffing = true;
 pet.walk.sniffTimer = 0;
 pet.walk.stopIdx += 1;
-W.pet.say('SNIFF..', 1.2);
+sayFor(pet, 'SNIFF..', 1.2);
 }
 function startWalk() {
-var st = W.state.get(), dog = W.state.activeDog(), pet = W.pet.data;
+var st = W.state.get(), dog = W.state.activeDog();
+var idx = (st.activeDogIdx === 1 && st.dogs.length > 1 && W.dog2) ? 1 : 0;
+var pet = idx === 1 ? W.dog2.actor : W.pet.data;
 if (dog.health === 'DECEASED') return;
 if (dog.overfedSec > 0) {
-W.pet.say('Too full…', 2.4);
+sayFor(pet, 'Too full…', 2.4);
 if (W.audio) W.audio.play('sleep');
 return;
 }
 if (dog.health === 'SICK' || dog.health === 'CRITICAL') {
-W.pet.say('TOO SICK', 2.0);
+sayFor(pet, 'TOO SICK', 2.0);
 return;
 }
-if (pet.action === 'walk' && pet.walk) {
-triggerSniffNow(pet);
+var current = walker();
+if (current) {
+triggerSniffNow(current);
 return;
 }
 if (st.mood === 'SLEEPING') st.wakeOverrideSec = Math.max(st.wakeOverrideSec, 300);
 W.pet.clearActiveSeq();
+if (W.dog2 && W.dog2.clearSeq) W.dog2.clearSeq();
+if (W.pairPlay) W.pairPlay.clear();
+if (W.pet.data) W.pet.data.queuedBall = null;
 steerInput = 0;
 pet.action = 'walk';
 pet.actionTimer = 14.5;
-pet.x = 28; pet.y = 62; pet.dir = 1;
+pet.x = 28; pet.y = idx === 1 ? 60 : 62; pet.dir = 1;
 pet.walk = {
 timer: 0, dur: 14.0, scrollX: 0, stopIdx: 0,
 sniffing: false, sniffTimer: 0, steer: 0,
 stops: [2.8, 6.8, 10.6], foundItem: null
 };
-W.pet.say('WALKIES!', 2.0);
+sayFor(pet, 'WALKIES!', 2.0);
 W.state.addLog('Started Sniff Walk (3 sniff stops)');
 if (W.audio) W.audio.play('greet');
 }
 function updateWalk(pet, dt, st, w) {
 var wk = pet.walk;
 if (!wk) return;
-var dog = W.state.activeDog();
+var idx = actorIdx(pet);
+var dog = st.dogs[idx] || W.state.activeDog();
 wk.timer += dt;
 if (nudgeTimer > 0) {
 nudgeTimer = Math.max(0, nudgeTimer - dt);
@@ -5934,11 +5985,11 @@ itemName = (W.engage && W.engage.claimDailyGift(st, dog, 'walk')) || COLLECTIBLE
 if (st.collectibles.indexOf(itemName) < 0) st.collectibles.push(itemName);
 }
 wk.foundItem = itemName;
-W.pet.say('FOUND!', 2.2);
+sayFor(pet, 'FOUND!', 2.2);
 W.pet.spawn('sparkle', pet.x + 22, pet.y + 6, 0, -10, 1.2);
 W.state.addLog('Walk treasure: ' + itemName + '!');
 } else {
-W.pet.say('NICE!', 1.0);
+sayFor(pet, 'NICE!', 1.0);
 }
 }
 } else {
@@ -5959,12 +6010,13 @@ var rainPen = (w.condition === 'rain' || w.condition === 'storm') ? -5 : 0;
 if (rainPen < 0 && W.care) W.care.addMuddyPaw(dog, 44);
 st.walksCount = (st.walksCount || 0) + 1;
 if (W.engage) W.engage.checkUnlocks(st);
-W.state.applyDelta({ fun: 25, energy: -10, love: 10, hygiene: rainPen });
+W.state.applyDelta({ fun: 25, energy: -10, love: 10, hygiene: rainPen }, idx);
 if (W.yard) W.yard.awardCarePoints(5, 'walk');
 if (W.care) W.care.recordEvent('butterfly');
 W.state.addLog('Finished Sniff Walk (+25 Fun, -10 Energy, +10 Love)');
 steerInput = 0;
-pet.walk = null; pet.action = 'idle'; pet.actionTimer = 0; pet.x = 34; pet.tx = 34;
+var endX = idx === 1 ? 50 : 34;
+pet.walk = null; pet.action = 'idle'; pet.actionTimer = 0; pet.x = endX; pet.tx = endX;
 }
 }
 function drawWalkBackdrop(ctx, pet, t) {
@@ -5995,7 +6047,11 @@ update: updateWalk,
 drawBackdrop: drawWalkBackdrop,
 setSteer: setSteer,
 nudgeSteer: nudgeSteer,
-isActive: function () { return !!(W.pet && W.pet.data && W.pet.data.action === 'walk' && W.pet.data.walk); },
+walker: walker,
+follow: follow,
+canFollow: canFollow,
+sitsOut: function (actor, dog) { var w = walker(); return !!(w && w !== actor && !canFollow(dog, actor)); },
+isActive: function () { return !!walker(); },
 getSteer: function () { return steerInput; }
 };
 })(window.WUFFLET);
@@ -6016,6 +6072,17 @@ dog.todayEvents.push(type);
 if (dog.todayEvents.length > 5) dog.todayEvents.shift();
 }
 }
+function selected(st) {
+var idx = (st.activeDogIdx === 1 && st.dogs.length > 1 && W.dog2) ? 1 : 0;
+return { idx: idx, actor: idx === 1 ? W.dog2.actor : W.pet.data, dog: st.dogs[idx], say: idx === 1 ? W.dog2.say : W.pet.say };
+}
+function actorIdx(actor) { return (W.dog2 && actor === W.dog2.actor) ? 1 : 0; }
+function beginCare(sel) {
+if (W.walk && W.walk.walker && W.walk.walker()) { W.pet.clearActiveSeq(); if (W.dog2 && W.dog2.clearSeq) W.dog2.clearSeq(); }
+if (sel.idx === 1) W.dog2.clearSeq(); else W.pet.clearActiveSeq();
+if (W.pairPlay) W.pairPlay.clear();
+if (sel.idx === 0) W.pet.data.queuedBall = null;
+}
 function addMuddyPaw(dog, x) {
 if (!dog.muddyPaws) dog.muddyPaws = [];
 var px = Math.round(Math.max(20, Math.min(82, x || (30 + Math.random() * 44))));
@@ -6024,107 +6091,108 @@ dog.muddyPaws.push({ x: px, y: py });
 if (dog.muddyPaws.length > 6) dog.muddyPaws.shift();
 }
 function giveMedicine() {
-var st = W.state.get(), dog = W.state.activeDog(), pet = W.pet.data;
+var st = W.state.get(), sel = selected(st), dog = sel.dog, pet = sel.actor;
 if (dog.health === 'DECEASED') return;
 if (st.mood === 'SLEEPING') st.wakeOverrideSec = Math.max(st.wakeOverrideSec, 180);
-W.pet.clearActiveSeq();
-if (W.pairPlay) W.pairPlay.clear();
+beginCare(sel);
 pet.action = 'med';
 pet.actionTimer = 3.2;
-var actX = (st.activeDogIdx === 1 && W.dog2) ? W.dog2.actor.x : pet.x;
-var tx = Math.min(72, Math.max(20, Math.round(actX) + (st.activeDogIdx === 1 ? -4 : 22)));
+var tx = Math.min(72, Math.max(20, Math.round(pet.x) + (sel.idx === 1 ? -4 : 22)));
 var willSpit = (dog.traits && dog.traits.cheeky >= 50 && !dog.pillSpitDone);
 var useCheese = !!dog.pillSpitDone;
 pet.med = {
 phase: 'drop', timer: 0, x: tx, y: 18, ty: 78,
-willSpit: willSpit, cheese: useCheese, dogIdx: st.activeDogIdx || 0,
+willSpit: willSpit, cheese: useCheese, dogIdx: sel.idx,
 pillX: tx, pillY: 78, pillVx: 0, pillVy: 0, applied: false
 };
-if (st.activeDogIdx === 0) { pet.tx = Math.max(12, tx - 18); pet.dir = 1; }
+if (sel.idx === 0) { pet.tx = Math.max(12, tx - 18); pet.dir = 1; }
 if (W.audio) W.audio.play('feed');
 W.state.addLog('Medicine (' + dog.name + ') -> ' + (useCheese ? 'Cheese-wrapped pill' : 'Pill hidden in treat'));
 }
 function startBath() {
-var st = W.state.get(), dog = W.state.activeDog(), pet = W.pet.data;
+var st = W.state.get(), sel = selected(st), dog = sel.dog, pet = sel.actor;
 if (dog.health === 'DECEASED') return;
-if (dog.overfedSec > 0) { W.pet.say('Too full…', 2.4); return; }
+if (dog.overfedSec > 0) { sel.say('Too full…', 2.4); return; }
 if (pet.action === 'bath' && pet.bath && pet.bath.phase === 'bubbles') {
-shakeOffBath();
+shakeOffBath(pet);
 return;
 }
 if (st.mood === 'SLEEPING') st.wakeOverrideSec = Math.max(st.wakeOverrideSec, 180);
-W.pet.clearActiveSeq();
+beginCare(sel);
 pet.action = 'bath';
 pet.actionTimer = 7.0;
 pet.x = Math.max(22, Math.min(54, pet.x));
-pet.tx = pet.x; pet.y = 62;
+pet.tx = pet.x; pet.y = sel.idx === 1 ? 60 : 62;
 var bubs = [];
 for (var i = 0; i < 12; i++) {
 bubs.push({ ox: 2 + Math.random() * 24, oy: 2 + Math.random() * 16, r: (i % 3) + 2, ph: Math.random() * 6.28 });
 }
 pet.bath = { phase: 'bubbles', timer: 0, bubbles: bubs };
-W.pet.say('BUBBLES!', 2.4);
+sel.say('BUBBLES!', 2.4);
 W.state.addLog('Bath started — tap Shake to shake off!');
 if (W.audio) W.audio.play('pet');
 }
-function shakeOffBath() {
-var pet = W.pet.data, dog = W.state.activeDog();
-if (pet.action !== 'bath' || !pet.bath || pet.bath.phase === 'shake') return false;
+function bathing(actor) { return !!(actor && actor.action === 'bath' && actor.bath && actor.bath.phase !== 'shake'); }
+function shakeOffBath(actor) {
+var st = W.state.get();
+var pet = actor || [selected(st).actor, W.pet.data, W.dog2 && W.dog2.actor].filter(bathing)[0];
+if (!bathing(pet)) return false;
+var idx = actorIdx(pet), dog = st.dogs[idx];
 pet.bath.phase = 'shake';
 pet.bath.timer = 0;
 pet.actionTimer = 1.7;
-W.pet.say('SHAKE!', 1.5);
+(idx === 1 ? W.dog2.say : W.pet.say)('SHAKE!', 1.5);
 for (var i = 0; i < 14; i++) {
 var ang = Math.random() * Math.PI * 2;
 var spd = 22 + Math.random() * 24;
 W.pet.spawn('water', pet.x + 14, pet.y + 10, Math.cos(ang) * spd, Math.sin(ang) * spd - 12, 0.75, P.CYAN);
 }
 dog.muddyPaws = [];
-var st = W.state.get();
 st.bathsCount = (st.bathsCount || 0) + 1;
 if (W.engage) W.engage.checkUnlocks(st);
-W.state.applyDelta({ hygiene: 65, fun: 8 });
+W.state.applyDelta({ hygiene: 65, fun: 8 }, idx);
 if (W.yard) W.yard.awardCarePoints(3, 'bath');
 W.state.addLog('Bath shake-off! (+65 Hygiene, +8 Fun)');
 if (W.audio) W.audio.play('zoomies');
 return true;
 }
 function visitVet() {
-var st = W.state.get(), dog = W.state.activeDog(), pet = W.pet.data;
+var st = W.state.get(), sel = selected(st), dog = sel.dog, pet = sel.actor;
 if (dog.health === 'DECEASED') return;
 var today = W.state.simDayKey(st.simNow);
 if (dog.vetDay === today && !dog.isSick && dog.health !== 'CRITICAL') {
-W.pet.say('VET DONE!', 2.0);
+sel.say('VET DONE!', 2.0);
 W.state.addLog('Vet check-up already earned today');
 return;
 }
 if (st.mood === 'SLEEPING') st.wakeOverrideSec = Math.max(st.wakeOverrideSec, 180);
-W.pet.clearActiveSeq();
+beginCare(sel);
 pet.action = 'vet';
 pet.actionTimer = 3.2;
-pet.x = 34; pet.tx = 34; pet.y = 62; pet.dir = 1;
+if (sel.idx === 0) { pet.x = 34; pet.y = 62; pet.dir = 1; } else { pet.y = 60; }
+pet.tx = pet.x;
 pet.vet = { timer: 0, dur: 3.2, cured: dog.isSick || dog.health === 'CRITICAL' };
 dog.isSick = false; dog.cureTimer = 0; dog.hoursSinceMeal = 0;
 dog.health = 'FINE'; dog.alertedStages = {}; dog.pillSpitDone = false;
 if (dog.vetDay !== today) { dog.vetDay = today; dog.vetBadges = (dog.vetBadges || 0) + 1; }
-W.state.applyDelta({ hunger: 30, hygiene: 30, love: 5 });
+W.state.applyDelta({ hunger: 30, hygiene: 30, love: 5 }, sel.idx);
 if (W.yard) W.yard.awardCarePoints(3, 'vet');
 recordEvent('heart');
-W.pet.say('CHECKUP!', 2.4);
+sel.say('CHECKUP!', 2.4);
 W.state.addLog('Vet visit -> Cured & Check-up Badge #' + dog.vetBadges);
 if (W.health) W.health.pushAlert(st, 'good', dog.name + ' got a gold Vet Check-up badge!', dog.name);
 if (W.audio) W.audio.play('pet');
 }
 function brushNow() {
-var st = W.state.get(), dog = W.state.activeDog(), pet = W.pet.data;
+var st = W.state.get(), sel = selected(st), dog = sel.dog, pet = sel.actor;
 if (dog.health === 'DECEASED') return;
-if (dog.overfedSec > 0) { W.pet.say('Too full…', 2.4); return; }
+if (dog.overfedSec > 0) { sel.say('Too full…', 2.4); return; }
 if (st.mood === 'SLEEPING') st.wakeOverrideSec = Math.max(st.wakeOverrideSec, 180);
-W.pet.clearActiveSeq();
-W.state.applyDelta({ hygiene: 15, love: 15 });
+if (sel.idx === 1) W.dog2.clearSeq(); else W.pet.clearActiveSeq();
+W.state.applyDelta({ hygiene: 15, love: 15 }, sel.idx);
 if (W.traits) W.traits.onEvent(dog, 'brush', st);
 pet.action = 'pet'; pet.actionTimer = 2.2;
-W.pet.say('SHINY!', 2.0);
+sel.say('SHINY!', 2.0);
 W.pet.spawn('sparkle', pet.x + 8, pet.y - 2, -2, -9, 1.1);
 W.pet.spawn('sparkle', pet.x + 18, pet.y, 2, -10, 1.2);
 W.state.addLog('Brushed ' + dog.name + ' (+15 Hygiene, +15 Love)');
@@ -6152,9 +6220,14 @@ addMuddyPaw(dog, pet.x + 12);
 recordEvent('rain');
 }
 }
+stepCare(pet, 0, dt, st, w);
+if (W.dog2 && st.dogs.length > 1) stepCare(W.dog2.actor, 1, dt, st, w);
+}
+function stepCare(pet, idx, dt, st, w) {
+var say = idx === 1 ? W.dog2.say : W.pet.say;
 if (pet.action === 'med' && pet.med) {
 var m = pet.med;
-var mDog = (st.dogs && st.dogs[m.dogIdx]) || dog;
+var mDog = (st.dogs && st.dogs[m.dogIdx]) || st.dogs[idx];
 m.timer += dt;
 if (m.phase === 'drop') {
 m.y = Math.min(m.ty, m.y + 85 * dt);
@@ -6195,23 +6268,23 @@ if (pet.actionTimer <= 0.05) pet.med = null;
 pet.bath.timer += dt;
 if (pet.bath.phase === 'bubbles') {
 if (Math.random() < dt * 5) W.pet.spawn('bubble', pet.x + 4 + Math.random() * 20, pet.y + 4, (Math.random() - 0.5) * 6, -12, 1.2, P.WHITE);
-if (pet.bath.timer >= 4.8) shakeOffBath();
+if (pet.bath.timer >= 4.8) shakeOffBath(pet);
 } else if (pet.bath.phase === 'shake') {
 if (Math.random() < dt * 16) W.pet.spawn('water', pet.x + 14, pet.y + 10, (Math.random() - 0.5) * 46, -14 - Math.random() * 14, 0.55, P.CYAN);
 if (pet.bath.timer >= 1.55) {
 W.pet.spawn('sparkle', pet.x + 8, pet.y - 1, 0, -8, 1.1);
 W.pet.spawn('sparkle', pet.x + 19, pet.y + 2, 2, -8, 1.1);
-W.pet.say('SO CLEAN!', 2.0);
+say('SO CLEAN!', 2.0);
 pet.bath = null; pet.action = 'idle'; pet.actionTimer = 0;
 }
 }
-} else if (pet.action === 'walk' && W.walk) {
+} else if (pet.action === 'walk' && pet.walk && W.walk) {
 W.walk.update(pet, dt, st, w);
 } else if (pet.action === 'vet' && pet.vet) {
 pet.vet.timer += dt;
 if (Math.random() < dt * 3) W.pet.spawn('sparkle', pet.x + 8 + Math.random() * 14, pet.y - 2, 0, -9, 0.9);
 if (pet.vet.timer >= pet.vet.dur) {
-W.pet.say('ALL GOOD!', 2.0);
+say('ALL GOOD!', 2.0);
 pet.vet = null; pet.action = 'idle'; pet.actionTimer = 0;
 }
 }
@@ -6220,6 +6293,7 @@ W.care = {
 recordEvent: recordEvent, addMuddyPaw: addMuddyPaw,
 giveMedicine: giveMedicine, startBath: startBath, shakeOffBath: shakeOffBath,
 startWalk: function () { if (W.walk) W.walk.start(); },
+selected: selected,
 visitVet: visitVet, brushNow: brushNow, checkFastBrush: checkFastBrush, updateCare: updateCare,
 drawWalkBackdrop: function (ctx, pet, t) { if (W.walk) W.walk.drawBackdrop(ctx, pet, t); }
 };
@@ -6869,6 +6943,8 @@ pet.droppedBall = { x: pet.x + 22, y: 81, vx: 8, age: 0, stay: 2.0, fade: 0.5, a
 pet.ball = null;
 }
 pet.quirk = null;
+pet.action = 'idle';
+pet.actionTimer = 0;
 pet.y = 62;
 }
 }
@@ -7137,7 +7213,8 @@ K.worldFloat = {
 drawBackground: function (ctx, phase, mins, w, t) {
 drawFloatSky(ctx, phase, w.condition, mins, w.sunriseMin, w.sunsetMin, t);
 if (K.health && K.state) K.health.drawMemorialStars(ctx, phase, t, K.state.get());
-if (K.pet && K.pet.data.action === 'walk' && K.care) K.care.drawWalkBackdrop(ctx, K.pet.data, t);
+var walker = K.walk && K.walk.walker ? K.walk.walker() : null;
+if (walker && K.care) K.care.drawWalkBackdrop(ctx, walker, t);
 else {
 drawFloatMidground(ctx, phase, w, t);
 if (K.seasons && K.state) {
@@ -7363,8 +7440,9 @@ return K.worldFloat.drawBackground(ctx, phase, mins, w, t);
 drawSky(ctx, phase, w.condition, mins, w.sunriseMin, w.sunsetMin, t);
 if (K.events && K.state) K.events.drawSkyEvent(ctx, K.state.get(), phase, t);
 if (K.health && K.state) K.health.drawMemorialStars(ctx, phase, t, K.state.get());
-if (K.pet && K.pet.data.action === 'walk' && K.care) {
-K.care.drawWalkBackdrop(ctx, K.pet.data, t);
+var walker = K.walk && K.walk.walker ? K.walk.walker() : null;
+if (walker && K.care) {
+K.care.drawWalkBackdrop(ctx, walker, t);
 } else {
 drawMidground(ctx, phase, w, t);
 if (K.seasons && K.state) {
@@ -7530,8 +7608,9 @@ var cond = w.condition, p = palette(phase, cond);
 drawSky(ctx, p, phase, cond, st, w, t);
 if (K.events && phase !== 'day') K.events.drawSkyEvent(L, st, phase, t);
 if (K.health) K.health.drawMemorialStars(L, phase, t, st);
-if (K.pet && K.pet.data.action === 'walk' && K.pet.data.walk) {
-drawWalk(ctx, p, K.pet.data, t);
+var walker = K.walk && K.walk.walker ? K.walk.walker() : ((K.pet && K.pet.data.action === 'walk' && K.pet.data.walk) ? K.pet.data : null);
+if (walker) {
+drawWalk(ctx, p, walker, t);
 return phase;
 }
 if (K.events) K.events.drawMidEvent(L, st, t);
@@ -8030,7 +8109,7 @@ b.y = 80 - Math.sin(b.bounceT * Math.PI) * 6;
 }
 }
 if (f.phase === 'wake') {
-pet.dir = 1;
+pet.dir = Math.abs(16 - pet.x) > 0.5 ? (16 > pet.x ? 1 : -1) : f.side;
 pet.x += (16 - pet.x) * Math.min(1, dt * 6);
 pet.y += (62 - pet.y) * Math.min(1, dt * 8);
 if (f.timer >= 0.48) {
@@ -8041,7 +8120,7 @@ pet.dir = f.side;
 } else if (f.phase === 'chase') {
 var dx = pet.tx - pet.x;
 var chaseSpd = f.tired ? 48 : 64;
-pet.dir = f.side;
+pet.dir = Math.abs(dx) > 1.5 ? (dx > 0 ? 1 : -1) : f.side;
 if (Math.abs(dx) > 1.5) {
 pet.x += Math.sign(dx) * Math.min(Math.abs(dx), chaseSpd * dt);
 if (Math.random() < dt * 9) {
@@ -8246,7 +8325,9 @@ if (W.dog2 && W.dog2.actor) W.dog2.actor.bubbleTimer = 0;
 function spawn(type, x, y, vx, vy, life, col) {
 pet.particles.push({ type: type, x: x, y: y, vx: vx, vy: vy, life: life, max: life, c: col });
 }
+var SEQUENCE_ACTIONS = { fetch: 1, feed: 1, walk: 1, bath: 1, vet: 1, med: 1, quirk: 1, wake_greet: 1 };
 function clearActiveSeq() {
+if (SEQUENCE_ACTIONS[pet.action]) { pet.action = 'idle'; pet.actionTimer = 0; }
 pet.fetch = null; pet.ball = null; pet.feed = null; pet.bowl = null;
 pet.med = null; pet.bath = null; pet.walk = null; pet.vet = null;
 pet.quirk = null; pet.wakeGreet = null; pet.kibbles = []; pet.bone = null; pet.bubbleTimer = 0;
@@ -8337,13 +8418,17 @@ pet.med = null;
 pet.quirk = null;
 }
 }
-if (st.mood === 'SLEEPING' && pet.action !== 'fetch' && pet.action !== 'med' && pet.action !== 'bath' && pet.action !== 'vet' && pet.action !== 'pair' && pet.action !== 'wake_greet') {
+var walker = (W.walk && W.walk.walker) ? W.walk.walker() : null;
+if (walker && walker !== pet && W.walk.canFollow(dog, pet)) {
+if (SEQUENCE_ACTIONS[pet.action]) clearActiveSeq();
+W.walk.follow(pet, walker, dt, 62);
+} else if (W.state.moodOf(0) === 'SLEEPING' && pet.action !== 'fetch' && pet.action !== 'med' && pet.action !== 'bath' && pet.action !== 'vet' && pet.action !== 'pair' && pet.action !== 'wake_greet') {
 clearActiveSeq();
 pet.queuedBall = null;
 if (pet.sleepState !== 'inside') {
 pet.sleepState = 'entering';
-var sdx = 10 - pet.x;
-if (Math.abs(sdx) > 3.5) {
+var sdx = 9 - pet.x;
+if (Math.abs(sdx) > 0.5) {
 pet.dir = sdx > 0 ? 1 : -1;
 pet.x += Math.sign(sdx) * Math.min(Math.abs(sdx), 38 * dt);
 pet.y = 62;
@@ -8381,6 +8466,7 @@ pet.dreamTimer = 12 + Math.random() * 6;
 } else {
 pet.sleepState = 'out';
 pet.dreamActive = 0;
+pet.walkAlong = false;
 if (pet.action === 'pair') {
 } else if (pet.action === 'wake_greet') {
 if (W.nap) W.nap.updateWakeGreet(pet, dt, st);
@@ -8410,7 +8496,7 @@ if (Math.random() < dt * 8) spawn('crumb', pet.x + 18, 81, -16 - Math.random() *
 } else if (pet.action === 'zoomies') {
 var nx = 34 + Math.sin(t * 7.5) * 26;
 pet.dir = nx >= pet.x ? 1 : -1;
-pet.x = nx;
+pet.x += (nx - pet.x) * Math.min(1, dt * 9);
 pet.y = 61 + Math.sin(t * 15) * 3;
 if (Math.random() < dt * 10) spawn('dust', pet.x + 14, pet.y + 21, -pet.dir * 10, -4, 0.5, W.PAL.MIST);
 } else if (pet.action === 'pet') {
@@ -8423,7 +8509,7 @@ pet.dir = dx > 0 ? 1 : -1;
 pet.x += Math.sign(dx) * Math.min(Math.abs(dx), spd * dt);
 }
 pet.y += (pet.ty - pet.y) * Math.min(1, dt * 6);
-} else if (w.condition === 'storm' || st.mood === 'SULKING') {
+} else if (w.condition === 'storm' || W.state.moodOf(0) === 'SULKING') {
 pet.x += (5 - pet.x) * Math.min(1, dt * 3);
 pet.y += (55 - pet.y) * Math.min(1, dt * 3);
 pet.dir = 1;
@@ -8438,15 +8524,21 @@ if (Math.abs(pdx) > 1.2) {
 pet.dir = pdx > 0 ? 1 : -1;
 var pspd = dog.health === 'WEAK' ? 7 : (pStyle === 'cynical' ? 8 : (pStyle === 'athletic' ? 19 : (st.mood === 'ECSTATIC' ? 22 : (st.mood === 'DROWSY' ? 8 : 14))));
 if (W.state.getGrowthStage && W.state.getGrowthStage(dog) === 'senior') pspd *= 0.65;
-pet.x += Math.sign(pdx) * Math.min(Math.abs(pdx), pspd * dt);
+var pnx = pet.x + Math.sign(pdx) * Math.min(Math.abs(pdx), pspd * dt);
+var sp = W.dog2 && W.dog2.spacing;
+if (sp && sp.roaming(st)) pnx = sp.stepLimit(pet, W.dog2.actor, pnx);
+if (Math.abs(pnx - pet.x) < 1e-6) pet.tx = pet.x;
+pet.x = pnx;
 pet.y = 62;
 } else {
 pet.y += (62 - pet.y) * Math.min(1, dt * 6);
 pet.patrolWait -= dt;
 if (pet.patrolWait <= 0) {
 pet.patrolWait = (pStyle === 'cynical' || pStyle === 'independent') ? (3.2 + Math.random() * 2.5) : (2.0 + Math.random() * 2.8);
-if (pStyle === 'independent') pet.tx = 18 + Math.random() * 10;
-else pet.tx = (st.dogs && st.dogs.length > 1) ? (12 + Math.random() * 24) : (18 + Math.random() * 42);
+var sp2 = W.dog2 && st.dogs && st.dogs.length > 1 && W.dog2.spacing;
+var lo = pStyle === 'independent' ? 18 : (sp2 ? 12 : 18), hi = pStyle === 'independent' ? 28 : (sp2 ? 36 : 60);
+if (sp2) { var c = sp2.patrolTarget(pet, W.dog2.actor, lo, hi); pet.tx = c === null ? pet.x : c; }
+else pet.tx = lo + Math.random() * (hi - lo);
 }
 }
 var idPh = W.world ? W.world.getSkyPhase(st.simMinutes, w.sunriseMin, w.sunsetMin) : 'day';
@@ -8503,6 +8595,7 @@ actor.action = 'idle'; actor.actionTimer = 0; actor.patrolWait = 2.0;
 actor.sleepState = 'out'; actor.emote = null; actor.bubble = ''; actor.bubbleTimer = 0;
 actor.poseOverride = null; actor.ballInMouth = false; actor.perkTimer = 0;
 actor.fetch = null; actor.ball = null;
+actor.med = null; actor.bath = null; actor.vet = null; actor.walk = null; actor.walkAlong = false;
 }
 function addSecondDog(opts) {
 opts = opts || {};
@@ -8544,28 +8637,61 @@ W.state.addLog(removed + ' left the yard');
 W.state.save();
 if (W.ui) W.ui.sync();
 }
+function releaseFetch() {
+actor.fetch = null; actor.ball = null; actor.ballInMouth = false;
+}
+function releaseStale() {
+if (actor.action !== 'fetch' && (actor.fetch || actor.ball)) releaseFetch();
+if (actor.action !== 'med') actor.med = null;
+if (actor.action !== 'bath') actor.bath = null;
+if (actor.action !== 'vet') actor.vet = null;
+if (actor.action !== 'walk') actor.walk = null;
+}
+var SEQUENCE_ACTIONS = { fetch: 1, med: 1, bath: 1, vet: 1, walk: 1 };
+var MIN_GAP = 26, YARD_LO = 8, YARD_HI = 64;
+function roaming(st) {
+var p = W.pet && W.pet.data;
+return !!(p && st.dogs.length > 1 && W.state.moodOf(0) !== 'SLEEPING' && W.state.moodOf(1) !== 'SLEEPING' && (p.action === 'idle' || p.action === 'stretch' || p.action === 'look')
+&& actor.action === 'idle' && !(W.pairPlay && W.pairPlay.isActive()) && !(W.walk && W.walk.isActive && W.walk.isActive()));
+}
+function patrolTarget(self, other, lo, hi) {
+var a, b;
+if (self.x <= other.x) { a = lo; b = Math.min(hi, Math.min(other.x, other.tx) - MIN_GAP); }
+else { a = Math.max(lo, Math.max(other.x, other.tx) + MIN_GAP); b = hi; }
+if (a > b) return null;
+return a + Math.random() * (b - a);
+}
+function stepLimit(self, other, nx) {
+if (self.x <= other.x) return Math.min(nx, Math.max(self.x, other.x - MIN_GAP));
+return Math.max(nx, Math.min(self.x, other.x + MIN_GAP));
+}
+function keepApart(st) {
+var p = W.pet.data;
+if (!roaming(st) || Math.abs(p.x - actor.x) >= MIN_GAP - 0.5) return;
+var mine = patrolTarget(actor, { x: p.x, tx: p.x }, YARD_LO, YARD_HI);
+if (mine !== null) { if (Math.abs(actor.tx - actor.x) <= 1.2 || Math.abs(actor.tx - p.x) < MIN_GAP) actor.tx = mine; return; }
+var room = actor.x <= p.x ? Math.min(YARD_HI, actor.x + MIN_GAP + 2) : Math.max(4, actor.x - MIN_GAP - 2);
+p.tx = room; p.patrolWait = Math.max(p.patrolWait || 0, 1.5);
+}
+var CARE_ACTIONS = { med: 1, bath: 1, vet: 1 };
+function clearSeq() {
+if (SEQUENCE_ACTIONS[actor.action]) { actor.action = 'idle'; actor.actionTimer = 0; }
+releaseStale();
+}
 function update(dt, t, st, w) {
 if (!st.dogs || st.dogs.length < 2) return;
+releaseStale();
 var dog1 = st.dogs[1];
 if (actor.bubbleTimer > 0) actor.bubbleTimer = Math.max(0, actor.bubbleTimer - dt);
 if (actor.perkTimer > 0) actor.perkTimer = Math.max(0, actor.perkTimer - dt);
 if (dog1.health === 'DECEASED') { actor.sleepState = 'out'; return; }
 if (W.pairPlay && W.pairPlay.isActive()) return;
 if (actor.action === 'pair') { actor.action = 'idle'; actor.actionTimer = 0; actor.tx = actor.x; }
-if (W.pet && W.pet.data && W.pet.data.action === 'walk' && W.pet.data.walk) {
-var wk = W.pet.data.walk;
-actor.sleepState = 'out';
-actor.dir = W.pet.data.dir < 0 ? -1 : 1;
-actor.walkAlong = !wk.sniffing;
-var wantX = Math.max(6, Math.min(66, W.pet.data.x + (actor.dir > 0 ? -17 : 17)));
-actor.x += (wantX - actor.x) * Math.min(1, dt * 3);
-actor.tx = actor.x;
-actor.y += (61 - actor.y) * Math.min(1, dt * 4);
-actor.action = 'idle';
-return;
-}
+if (actor.action === 'walk' && actor.walk) { actor.sleepState = 'out'; actor.walkAlong = false; return; }
+var wkr = W.walk && W.walk.walker ? W.walk.walker() : null;
+if (wkr && wkr !== actor && W.walk.canFollow(dog1, actor)) { releaseFetch(); W.walk.follow(actor, wkr, dt, 61); return; }
 actor.walkAlong = false;
-if (actor.actionTimer > 0 && actor.action !== 'fetch') {
+if (actor.actionTimer > 0 && actor.action !== 'fetch' && actor.action !== 'bath' && actor.action !== 'vet') {
 actor.actionTimer -= dt;
 if (actor.actionTimer <= 0) {
 actor.action = 'idle'; actor.emote = null; actor.poseOverride = null;
@@ -8597,15 +8723,20 @@ if (W.audio) W.audio.play('bounce');
 }
 return;
 }
+if (CARE_ACTIONS[actor.action]) {
+actor.sleepState = 'out';
+actor.y += (60 - actor.y) * Math.min(1, dt * 6);
+return;
+}
 if (actor.action === 'tired_flop' || actor.action === 'overfed' || dog1.overfedSec > 30) {
 actor.y += (60 - actor.y) * Math.min(1, dt * 6);
 return;
 }
-if (st.mood === 'SLEEPING' && W.pet.data.action !== 'fetch' && W.pet.data.action !== 'wake_greet') {
+if (W.state.moodOf(1) === 'SLEEPING' && W.pet.data.action !== 'fetch' && W.pet.data.action !== 'wake_greet') {
 if (actor.sleepState !== 'inside') {
 actor.sleepState = 'entering';
 var sdx = 12 - actor.x;
-if (Math.abs(sdx) > 3.5) {
+if (Math.abs(sdx) > 0.5) {
 actor.dir = sdx > 0 ? 1 : -1;
 actor.x += Math.sign(sdx) * Math.min(Math.abs(sdx), 38 * dt);
 actor.y = 60;
@@ -8638,20 +8769,24 @@ actor.y = 60;
 return;
 }
 if (actor.action === 'idle') {
+keepApart(st);
 var dx = actor.tx - actor.x;
 if (Math.abs(dx) > 1.2) {
 actor.dir = dx > 0 ? 1 : -1;
 var spd = dog1.health === 'WEAK' ? 7 : 14;
-actor.x += Math.sign(dx) * Math.min(Math.abs(dx), spd * dt);
+var nx = actor.x + Math.sign(dx) * Math.min(Math.abs(dx), spd * dt);
+if (roaming(st)) nx = stepLimit(actor, W.pet.data, nx);
+if (Math.abs(nx - actor.x) < 1e-6) actor.tx = actor.x;
+actor.x = nx;
 actor.y = 60;
 } else {
 actor.y += (60 - actor.y) * Math.min(1, dt * 6);
 actor.patrolWait -= dt;
 if (actor.patrolWait <= 0) {
 actor.patrolWait = 2.4 + Math.random() * 2.8;
-var d0x = W.pet ? W.pet.data.x : 34;
-var cand = (d0x < 36) ? (44 + Math.random() * 20) : (10 + Math.random() * 22);
-actor.tx = Math.max(8, Math.min(64, cand));
+var d0 = W.pet ? W.pet.data : { x: 34, tx: 34 };
+var cand = patrolTarget(actor, d0, YARD_LO, YARD_HI);
+actor.tx = cand === null ? actor.x : cand;
 }
 }
 }
@@ -8710,6 +8845,8 @@ W.dog2 = {
 actor: actor,
 say: say,
 reset: resetActor,
+clearSeq: clearSeq,
+spacing: { MIN_GAP: MIN_GAP, roaming: roaming, patrolTarget: patrolTarget, stepLimit: stepLimit },
 add: addSecondDog,
 remove: removeSecondDog,
 startFetch: startFetch,
@@ -8734,6 +8871,7 @@ if (st.mood === 'SLEEPING' || st.idleNap) return false;
 if (W.pairPlay && W.pairPlay.isActive()) return false;
 if (W.focus && W.focus.isActive && W.focus.isActive(st)) return false;
 if (W.playdate && W.playdate.isAway && W.playdate.isAway(st)) return false;
+if (W.walk && W.walk.isActive && W.walk.isActive()) return false;
 return true;
 }
 function start(opts) {
@@ -8741,6 +8879,7 @@ var st = W.state.get();
 if (!st.dogs || st.dogs.length < 2) return false;
 var a = W.dog2.actor, d1 = st.dogs[1];
 if (d1.health === 'DECEASED') return false;
+if (W.walk && W.walk.isActive && W.walk.isActive()) return false;
 if (W.pairPlay && W.pairPlay.isActive()) W.pairPlay.clear();
 if (st.idleNap) { st.idleNap = false; st.idleSec = 0; }
 st.idleSec = 0;
@@ -8904,6 +9043,7 @@ var jealousUntil = 0;
 function isActive() { return !!pair; }
 function getData() { return pair; }
 function clear() {
+if (pair && pair.type === 'food_race' && W.pet) W.pet.data.kibbles = [];
 pair = null;
 if (W.dog2) {
 W.dog2.actor.poseOverride = null;
@@ -9078,7 +9218,11 @@ var tri = u < 1 ? u : (2 - u);
 var leadX = 8 + tri * 52;
 var dir = u < 1 ? 1 : -1;
 p0.x = leadX; p0.dir = dir; p0.y = 62 - Math.abs(Math.sin(t * 14)) * 2;
-p1.x = Math.max(4, Math.min(66, leadX - dir * 19)); p1.dir = dir; p1.y = 60 - Math.abs(Math.sin(t * 14 + 1)) * 2;
+var trailX = Math.max(4, Math.min(66, leadX - dir * 19));
+var trailGap = trailX - p1.x;
+p1.x += Math.sign(trailGap) * Math.min(Math.abs(trailGap), 60 * dt);
+p1.dir = Math.abs(trailGap) > 1 ? (trailGap > 0 ? 1 : -1) : dir;
+p1.y = 60 - Math.abs(Math.sin(t * 14 + 1)) * 2;
 if (Math.random() < dt * 11) W.pet.spawn('dust', p0.x + 12, 82, -dir * 12, -4, 0.42, P.MIST);
 if (pair.timer >= pair.dur - 0.1) finishAndReward(st);
 } else if (pair.type === 'groom') {
@@ -9130,6 +9274,7 @@ W.state.addLog(st.dogs[dogIdx].name + ' cheered up! (+5 Love bonus)');
 }
 }
 W.pairPlay = {
+bothReady: bothReady,
 isActive: isActive, getData: getData, clear: clear,
 start: start, update: update, resolvePose: resolvePose,
 drawProps: drawProps, checkJealousyBonus: checkJealousyBonus
@@ -9173,6 +9318,7 @@ W.state.addLog(dog.name + ' is too tired to play');
 }
 function startBootGreeting() {
 var pet = W.pet.data, st = W.state.get(), dog = W.state.activeDog();
+if (W.playdate && W.playdate.isActive && W.playdate.isActive(st)) return;
 st.idleNap = false; st.idleSec = 0;
 W.pet.clearActiveSeq(); pet.queuedBall = null;
 pet.x = 12; pet.y = 60; pet.dir = 1;
@@ -9237,7 +9383,12 @@ if (W.audio) W.audio.play('crunch');
 W.state.evaluateMood(); W.state.save();
 return;
 }
-W.pairPlay.start('food_race', null, true);
+if (!(W.pairPlay.bothReady(st) && W.pairPlay.start('food_race', null, true))) {
+W.pet.say('NOM!', 1.6);
+W.state.addLog('Meal for the dogs (no race: one is unwell)');
+if (W.audio) W.audio.play('crunch');
+W.state.evaluateMood(); W.state.save();
+}
 return;
 }
 var overfed = applyMealToDog(dog, st.activeDogIdx, st);
@@ -9364,7 +9515,7 @@ if (W.care) W.care.recordEvent('heart');
 if (st.dogs.length > 1 && W.pairPlay && W.pairPlay.start('jealousy', st.activeDogIdx, false)) { if (W.audio) W.audio.play('pet'); return; }
 var target = (st.activeDogIdx === 1 && W.dog2) ? W.dog2.actor : pet;
 var isHi5 = (dog.heirloom === 'high_five');
-target.action = isHi5 ? 'high_five' : 'pet'; target.actionTimer = 2.8;
+target.action = isHi5 ? 'high_five' : 'pet'; target.actionTimer = 2.8; target.tx = target.x;
 if (!brushed) {
 var pLine = isHi5 ? 'HIGH FIVE!' : (
 (W.state.getGrowthStage && W.state.getGrowthStage(dog) === 'senior' && W.lifecycle)
@@ -9395,7 +9546,7 @@ var pet = W.pet.data, st = W.state.get(), dog = W.state.activeDog();
 if (dog.health === 'DECEASED') return;
 touchInteract(dog, st);
 if (isOverfed(dog)) { rejectOverfed(dog, st.activeDogIdx); return; }
-if (pet.action === 'bath' && W.care && W.care.shakeOffBath()) return;
+if (W.care && W.care.shakeOffBath()) return;
 stopSeqs();
 if (st.mood === 'SLEEPING') {
 st.wakeOverrideSec = 120; pet.sleepState = 'out';
@@ -9417,7 +9568,7 @@ if (dog.health === 'DECEASED') return;
 touchInteract(dog, st);
 if (isOverfed(dog)) { rejectOverfed(dog, st.activeDogIdx); return; }
 if (W.quirks && W.quirks.handleOwnerInterrupt('shoo')) return;
-if (pet.action === 'walk' && pet.walk && W.walk && W.walk.nudgeSteer) { W.walk.nudgeSteer(dir); return; }
+if (W.walk && W.walk.isActive() && W.walk.nudgeSteer) { W.walk.nudgeSteer(dir); return; }
 if (st.mood === 'SLEEPING') { W.pet.say('ZZZ', 1.4); W.state.addLog('Tilt -> Curled tighter'); return; }
 stopSeqs();
 var now = Date.now();
@@ -9463,7 +9614,13 @@ var st = W.state.get(), dog = W.state.activeDog();
 if (dog.health === 'DECEASED') return;
 touchInteract(dog, st);
 if (isOverfed(dog)) { rejectOverfed(dog, st.activeDogIdx); return; }
-if (dog.needs.energy < 25 && st.mood !== 'SLEEPING') { stopSeqs(); flopTired(W.pet.data, dog, 0, true); if (W.audio) W.audio.play('sleep'); return; }
+var idx = st.activeDogIdx === 1 && W.dog2 && st.dogs.length > 1 ? 1 : 0;
+if (dog.needs.energy < 25 && st.mood !== 'SLEEPING') {
+if (idx === 1) { W.dog2.clearSeq(); if (W.pairPlay) W.pairPlay.clear(); } else stopSeqs();
+flopTired(idx === 1 ? W.dog2.actor : W.pet.data, dog, idx, true);
+if (W.audio) W.audio.play('sleep');
+return;
+}
 if (st.dogs.length > 1 && W.pairPlay && W.pairPlay.start('tug', null, true)) return;
 if (st.mood === 'SLEEPING') st.wakeOverrideSec = Math.max(st.wakeOverrideSec, 180);
 W.pet.clearActiveSeq();
@@ -9480,7 +9637,7 @@ var pet = W.pet.data, dog = W.state.activeDog();
 if (dog.health === 'DECEASED') return;
 if (isOverfed(dog)) { rejectOverfed(dog, W.state.get().activeDogIdx); return; }
 if (W.quirks && W.quirks.handleOwnerInterrupt('tap')) return;
-if (pet.action === 'walk' && W.care) { W.care.startWalk(); return; }
+if (W.walk && W.walk.isActive() && W.care) { W.care.startWalk(); return; }
 actApproach();
 }
 W.pet.startBootGreeting = startBootGreeting; W.pet.feed = actFeed;
@@ -9608,8 +9765,11 @@ if (dogIdx === 0 && W.quirks) {
 var qp = W.quirks.resolvePose(actor, t);
 if (qp) return qp;
 }
-if (dogIdx === 1 && actor.walkAlong && W.pet && W.pet.data.action === 'walk') return { name: walkFrame(t, 9), front: false, moving: true };
-if (dogIdx === 1 && W.pet && W.pet.data.action === 'walk' && W.pet.data.walk && W.pet.data.walk.sniffing) return { name: 'grab', front: false, moving: false };
+var wkr = (W.walk && W.walk.walker) ? W.walk.walker() : null;
+if (wkr && wkr !== actor) {
+if (actor.walkAlong) return { name: walkFrame(t, 9), front: false, moving: true };
+if (wkr.walk.sniffing) return { name: 'grab', front: false, moving: false };
+}
 if (actor.action === 'retire') {
 var rph = W.lifecycle && W.lifecycle.data ? W.lifecycle.data.phase : 'walk';
 return rph === 'walk' ? { name: walkFrame(t, 6), front: false, moving: true } : { name: 'front', front: true, moving: false, wave: true };
@@ -9643,7 +9803,7 @@ if (actor.med.phase === 'eat') return { name: (Math.floor(t * 6) % 2 ? 'eat1' : 
 if (dog.health === 'SICK' && dog.cureTimer <= 0) return { name: 'sick_lie1', front: false, moving: false };
 return { name: 'sit', front: false, moving: false };
 }
-if (st.mood === 'SLEEPING') return actor.sleepState === 'entering' ? { name: walkFrame(t, 8), front: false, moving: true } : { name: 'sleep', front: false, moving: false };
+if (W.state.moodOf(dogIdx) === 'SLEEPING') return actor.sleepState === 'entering' ? { name: walkFrame(t, 8), front: false, moving: true } : { name: 'sleep', front: false, moving: false };
 if (actor.action === 'feed' && actor.feed) {
 var fdp = actor.feed.phase;
 if (fdp === 'pour') return Math.abs(actor.tx - actor.x) > 1.5 ? { name: walkFrame(t, 10), front: false, moving: true } : { name: (Math.floor(t * 12) % 2 ? 'idle' : 'idle2'), front: false, moving: false };
@@ -9743,6 +9903,7 @@ ctx.restore();
 }
 function drawActor(ctx, actor, dog, dogIdx, t, st, w, phase, isFloat) {
 if (!dog || dog.health === 'DECEASED') return;
+if (W.walk && W.walk.sitsOut && W.walk.sitsOut(actor, dog)) return;
 var pal = W.activePal ? W.activePal() : P;
 var isDay = (phase === 'day' || phase === 'dawn' || phase === 'dusk');
 isFloatScene = !!isFloat;
@@ -9828,6 +9989,19 @@ W.drawSprite(ctx, W.SPRITES.props.ball, flipX ? (ix - 1) : (ix + 22), iy + 9, fa
 }
 }
 function drawPet(ctx, t, st, w, phase) {
+var prevMode = ctx.sizeMode;
+if (ctx.isScaledProxy) ctx.sizeMode = 'constant';
+try { drawDogs(ctx, t, st, w, phase); } finally { if (ctx.isScaledProxy) ctx.sizeMode = prevMode; }
+}
+var d2Behind = true, flipSince = null;
+function dog2DrawsBehind(y2, y0, t) {
+var want = y2 <= y0;
+if (want === d2Behind) { flipSince = null; return d2Behind; }
+if (flipSince === null || t < flipSince) flipSince = t;
+if (t - flipSince >= 0.4) { d2Behind = want; flipSince = null; }
+return d2Behind;
+}
+function drawDogs(ctx, t, st, w, phase) {
 var pal = W.activePal ? W.activePal() : P;
 var isFloat = (W.sceneMode === 'float');
 var pet = W.pet.data;
@@ -9842,12 +10016,24 @@ if (d1 && W.dog2 && d1.health !== 'DECEASED') drawActor(ctx, W.dog2.actor, d1, 1
 ov.drawParticles(ctx, pet, pal, isFloat);
 return;
 }
-var sleepingIn = (st.mood === 'SLEEPING' && pet.sleepState === 'inside' &&
+var sleepingIn = (W.state.moodOf(0) === 'SLEEPING' && pet.sleepState === 'inside' &&
 pet.action !== 'fetch' && pet.action !== 'med' && pet.action !== 'bath' && pet.action !== 'vet' && pet.action !== 'pair' && pet.action !== 'wake_greet');
-if (sleepingIn) {
-var v5r = W.petRenderV5, both = !!(d1 && d1.health !== 'DECEASED' && W.dog2);
-if (v5r && v5r.canDraw(ctx, d0) && (!both || v5r.canDraw(ctx, d1))) {
-v5r.drawPeek(ctx, both ? [d0, d1] : [d0], t);
+var hasD1 = !!(d1 && d1.health !== 'DECEASED' && W.dog2);
+var d1In = hasD1 && W.state.moodOf(1) === 'SLEEPING' && W.dog2.actor.sleepState === 'inside';
+if (sleepingIn || d1In) {
+var v5r = W.petRenderV5, both = sleepingIn && d1In;
+var inside = both ? [d0, d1] : (sleepingIn ? [d0] : [d1]);
+if (v5r && inside.every(function (d) { return v5r.canDraw(ctx, d); })) {
+v5r.drawPeek(ctx, inside, t);
+if (!sleepingIn) drawActor(ctx, pet, d0, 0, t, st, w, phase, isFloat);
+else if (hasD1 && !d1In) drawActor(ctx, W.dog2.actor, d1, 1, t, st, w, phase, isFloat);
+} else if (!sleepingIn) {
+drawActor(ctx, W.dog2.actor, d1, 1, t, st, w, phase, isFloat);
+drawActor(ctx, pet, d0, 0, t, st, w, phase, isFloat);
+} else if (hasD1 && !d1In) {
+var bs = W.breeds ? W.breeds.getBank(d0.breed, d0.coat, isFloat) : null;
+drawDogFrame(ctx, bs, Math.floor(t) % 2 ? 'peek_sleep2' : 'peek_sleep1', 9, 60, false, 1);
+drawActor(ctx, W.dog2.actor, d1, 1, t, st, w, phase, isFloat);
 } else if (both) {
 W.dog2.drawDualPeekSleep(ctx, d0, d1, t, isFloat);
 } else {
@@ -9855,7 +10041,7 @@ var b0 = W.breeds ? W.breeds.getBank(d0.breed, d0.coat, isFloat) : null;
 var pName = (pet.twitchTimer > 0 && Math.floor(t * 10) % 2) ? 'peek_sleep_twitch' : (Math.floor(t) % 2 ? 'peek_sleep2' : 'peek_sleep1');
 drawDogFrame(ctx, b0, pName, 9, 60, false, 1);
 }
-if (pet.dreamActive > 0) ov.drawDreamCloud(ctx, pet.dreamIcon, t);
+if (sleepingIn && pet.dreamActive > 0) ov.drawDreamCloud(ctx, pet.dreamIcon, t);
 ov.drawParticles(ctx, pet, pal, isFloat);
 return;
 }
@@ -9870,7 +10056,7 @@ ctx.save(); ctx.globalAlpha = pet.bowl.alpha;
 W.drawSprite(ctx, bSpr, pet.bowl.x, pet.bowl.y + slideOff, false);
 ctx.restore();
 }
-if (d1 && W.dog2 && d1.health !== 'DECEASED' && W.dog2.actor.y <= pet.y) {
+if (d1 && W.dog2 && d1.health !== 'DECEASED' && dog2DrawsBehind(W.dog2.actor.y, pet.y, t)) {
 drawActor(ctx, W.dog2.actor, d1, 1, t, st, w, phase, isFloat);
 drawActor(ctx, pet, d0, 0, t, st, w, phase, isFloat);
 } else {
@@ -9908,7 +10094,7 @@ ctx.restore();
 }
 ov.drawParticles(ctx, pet, pal, isFloat);
 }
-W.petRender = { draw: drawPet, resolveOutfit: resolveOutfit, pickPose: pickPose };
+W.petRender = { draw: drawPet, resolveOutfit: resolveOutfit, pickPose: pickPose, dog2DrawsBehind: dog2DrawsBehind };
 })(window.WUFFLET);
 </script>
   <script>
@@ -9917,6 +10103,10 @@ window.WUFFLET = window.WUFFLET || {};
 (function (W) {
 function footRow(y) { return W.toScene(y + 22.5) - 1; }
 function centerX(x) { return W.toScene(x + 14.5); }
+function overlayOffset(eye, lx, ly) {
+var S = W.SCENE.scale;
+return eye ? { x: Math.round(eye.x - lx * S), y: Math.round(eye.y - ly * S) } : { x: 0, y: 0 };
+}
 function canDraw(ctx, dog) {
 return !!(ctx && ctx.isScaledProxy && W.spritesV5 && W.sceneMode !== 'float' && dog && W.spritesV5.hasBank(dog.breed));
 }
@@ -9953,9 +10143,9 @@ real.fillStyle = '#FAF5EB'; real.fillRect(box.x + box.w - 8, box.y + 10 - wo, 3,
 }
 var ix = Math.round(actor.x), iy = Math.round(actor.y);
 var lx = pose.front ? ix + 17 : (flipX ? ix + 8 : ix + 19), ly = iy + (pose.front ? 6 : 8);
-var dx = eye ? (eye.x - lx * S) / S : 0, dy = eye ? (eye.y - ly * S) / S : 0;
+var off = overlayOffset(eye, lx, ly);
 L.save();
-L.translate(dx, dy);
+L.translate(off.x / S, off.y / S);
 if (W.lifecycle && W.lifecycle.drawHeirloomOnDog) {
 W.lifecycle.drawHeirloomOnDog(L, dog, ix, iy, flipX, pose.front, pose.highFive ? 'high_five' : pose.name, scale, t);
 }
@@ -9987,7 +10177,7 @@ var hy = H.doorY - 9 - Math.round(Math.abs(Math.sin(t * 2.2)) * 3);
 W.drawSprite(L, W.SPRITES.props.heart, (H.doorX + H.doorW / 2 - 3) / W.SCENE.scale, hy / W.SCENE.scale, false);
 }
 }
-W.petRenderV5 = { canDraw: canDraw, drawActor: drawActor, drawPeek: drawPeek, footRow: footRow, centerX: centerX };
+W.petRenderV5 = { overlayOffset: overlayOffset, canDraw: canDraw, drawActor: drawActor, drawPeek: drawPeek, footRow: footRow, centerX: centerX };
 })(window.WUFFLET);
 </script>
   <script>
@@ -10502,7 +10692,7 @@ lastOrientAt = now;
 var alpha = dtMs >= 80 ? 0.9 : 0.35;
 smoothGamma += alpha * (rel - smoothGamma);
 var absG = Math.abs(smoothGamma);
-var walking = !!(K.pet && K.pet.data && K.pet.data.action === 'walk' && K.pet.data.walk);
+var walking = !!(K.walk && K.walk.isActive && K.walk.isActive());
 if (walking) {
 if (absG <= TILT_DEAD_ZONE) {
 if (K.walk) K.walk.setSteer(0);
@@ -13328,7 +13518,7 @@ if (st.idleNap) { st.idleNap = false; W.state.evaluateMood(); if (W.sheet) W.she
 return;
 }
 if (st.idleNap) return;
-if (isBusyAction(pet)) { st.idleSec = 0; return; }
+if (isBusyAction(pet) || (W.dog2 && st.dogs.length > 1 && isBusyAction(W.dog2.actor))) { st.idleSec = 0; return; }
 st.idleSec = (st.idleSec || 0) + dt;
 if (st.idleSec >= IDLE_NAP_SEC && (pet.action === 'idle' || pet.action === 'quirk')) {
 st.idleNap = true;
@@ -13691,6 +13881,7 @@ if (!dog || dog.health === 'DECEASED') return false;
 if (isActive(st)) { blockActionToast(); return false; }
 if (W.focus && W.focus.isActive && W.focus.isActive(st)) W.focus.interrupt();
 W.pet.clearActiveSeq();
+pet.queuedBall = null;
 if (W.pairPlay) W.pairPlay.clear();
 st.idleNap = false;
 st.autoNap = false;
