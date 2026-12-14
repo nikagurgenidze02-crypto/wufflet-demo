@@ -2025,7 +2025,6 @@ min-width: 0;
             </div>
             <div class="sheet-row" id="ttLifeGroup">
               <button type="button" class="sheet-btn" data-jump="age30">Age +30 days</button>
-              <button type="button" class="sheet-btn" data-jump="retire">Jump to retirement</button>
             </div>
             <button type="button" class="sheet-btn full-btn" id="btnVacDemo">Vacation demo (0.25x + phone feed)</button>
             <button type="button" class="sheet-btn full-btn" id="btnSimCalendar">Meeting in 5 min <span class="sim-tag">(simulated)</span></button>
@@ -2195,7 +2194,7 @@ min-width: 0;
                   <button type="button" class="seg-btn" data-lifemode="cozy" aria-pressed="false">Cozy</button>
                 </div>
               </div>
-              <p class="sheet-note" id="lifeModeNote">Classic: Real stakes — after a week without food he crosses the rainbow bridge.</p>
+              <p class="sheet-note" id="lifeModeNote">Classic: Needs drop faster; long neglect makes him sick, never worse than that.</p>
             </div>
             <div class="field-row">
               <span>Sound</span>
@@ -2257,20 +2256,6 @@ min-width: 0;
     </div>
   </div>
 
-  <div class="modal-backdrop" id="adoptModal" hidden>
-    <div class="modal-sheet adopt-sheet" role="dialog" aria-modal="true" aria-labelledby="adoptTitle">
-      <div class="adopt-star" aria-hidden="true">&#10022;</div>
-      <h2 id="adoptTitle">Charlie crossed the rainbow bridge</h2>
-      <p class="adopt-msg" id="adoptMsg">A golden memorial star now shines gently in the night sky.</p>
-      <p class="adopt-meta" id="adoptMemorialMeta"></p>
-      <form id="adoptForm" class="portal-form">
-        <label class="form-field"><span>Adopt a puppy — Name</span><input type="text" id="inpPuppyName" maxlength="12" value="Milo" required></label>
-        <div class="adopt-breed">Breed: <strong>Charlie-Mix</strong> (Beagle &times; Jack Russell)</div>
-        <div class="modal-foot"><button type="submit" class="save-btn">Adopt a Puppy</button></div>
-      </form>
-    </div>
-  </div>
-
   <div class="modal-backdrop" id="dog2Modal" hidden>
     <div class="modal-sheet dog2-sheet" role="dialog" aria-modal="true" aria-labelledby="dog2Title">
       <div class="modal-head">
@@ -2327,7 +2312,7 @@ min-width: 0;
         <div class="setup-mode-list">
           <button type="button" class="setup-mode-card active" id="btnSetupModeClassic" aria-pressed="true">
             <strong>Classic</strong>
-            <span>Real stakes: after a week without food he crosses the rainbow bridge</span>
+            <span>Needs drop faster; long neglect can make him sick</span>
           </button>
           <button type="button" class="setup-mode-card" id="btnSetupModeCozy" aria-pressed="false">
             <strong>Cozy</strong>
@@ -4784,9 +4769,9 @@ var ITEMS = [
 { id: 'seashell', name: 'Seashell', group: 'souvenirs', hint: "Playdate at Luna's", gated: true, playdateOnly: true, cond: function () { return false; } },
 { id: 'friend_bandana', name: "Friend's Bandana", group: 'souvenirs', hint: "Playdate at Luna's", gated: true, playdateOnly: true, cond: function () { return false; } },
 { id: 'postcard', name: 'Postcard', group: 'souvenirs', hint: "Playdate at Luna's", gated: true, playdateOnly: true, cond: function () { return false; } },
-{ id: 'grandpa_scarf', name: "Grandpa's scarf", group: 'heirlooms', hint: 'Passed down on retirement', gated: true, heirloomOnly: true, cond: function () { return false; } },
-{ id: 'golden_ball', name: 'Golden ball', group: 'heirlooms', hint: 'Passed down on retirement', gated: true, heirloomOnly: true, cond: function () { return false; } },
-{ id: 'high_five', name: 'Old trick: high five', group: 'heirlooms', hint: 'Passed down on retirement', gated: true, heirloomOnly: true, cond: function () { return false; } }
+{ id: 'grandpa_scarf', name: "Grandpa's scarf", group: 'heirlooms', hint: 'A family heirloom', gated: true, heirloomOnly: true, cond: function () { return false; } },
+{ id: 'golden_ball', name: 'Golden ball', group: 'heirlooms', hint: 'A family heirloom', gated: true, heirloomOnly: true, cond: function () { return false; } },
+{ id: 'high_five', name: 'Old trick: high five', group: 'heirlooms', hint: 'A family heirloom', gated: true, heirloomOnly: true, cond: function () { return false; } }
 ];
 var LEGACY_MAP = {
 'Pinecone': 'pine_cone', 'Rubber Duck': 'rubber_duck', 'Sea Glass': 'sea_glass',
@@ -5316,216 +5301,17 @@ forceReveal: forceReveal
 /* js/rainbow.js */
 window.WUFFLET = window.WUFFLET || {};
 (function (K) {
-var P = K.PAL;
-var NAMES = ['Milo', 'Buddy', 'Biscuit', 'Pippin', 'Toby', 'Charlie'];
-var nameIdx = 0;
-var rainbow = {
-active: false, phase: 'idle', t: 0,
-starX: 54, starY: 22, pawprints: [],
-modalShown: false, memorial: null
-};
-function computeFavToy(dog) {
-var fc = dog.favCounts || {};
-var best = 'Red Ball', max = fc.ball || 0;
-if ((fc.rope || 0) > max) { best = 'Tug Rope'; max = fc.rope; }
-if ((fc.bone || 0) > max) { best = 'Chew Bone'; }
-return best;
-}
-function startRainbowBridge(dog, st) {
-st.timeWarp = 1;
-var count = st.memorials.length;
-var sx = 62 - (count * 11) % 32;
-var sy = 23 + (count * 5) % 9;
-var mem = {
-id: dog.id, name: dog.name, breed: dog.breed || 'charlie',
-ageDays: Math.max(1, Math.round(dog.ageDays)),
-dominantTrait: dog.dominantTrait || 'Balanced',
-favToy: computeFavToy(dog),
-starX: sx, starY: sy,
-bestCaption: dog.name + ' crossed the rainbow bridge'
-};
-var exists = st.memorials.some(function (m) { return m.id === mem.id; });
-if (!exists) st.memorials.push(mem);
-if (K.engage) {
-K.engage.addAlbum(st, 'rainbow_bridge', dog.name + ' crossed the Rainbow Bridge',
-'A golden star shines forever. Favourite toy: ' + mem.favToy + '.');
-}
-rainbow.active = true;
-rainbow.phase = 'dusk';
-rainbow.t = 0;
-rainbow.starX = sx;
-rainbow.starY = sy;
-rainbow.pawprints = [];
-rainbow.modalShown = false;
-rainbow.memorial = mem;
-if (K.pet) K.pet.clearActiveSeq();
-K.state.save();
-}
-function arcPoint(u) {
-var x = 18 + (rainbow.starX - 18) * u;
-var y = 80 + (rainbow.starY - 80) * u - Math.sin(u * Math.PI) * 20;
-return { x: x, y: y };
-}
-function updateRainbow(dt) {
-if (!rainbow.active) return;
-rainbow.t += dt;
-if (rainbow.t < 1.5) rainbow.phase = 'dusk';
-else if (rainbow.t < 3.0) rainbow.phase = 'arc';
-else if (rainbow.t < 7.0) {
-rainbow.phase = 'walk';
-var u = (rainbow.t - 3.0) / 4.0;
-if (rainbow.pawprints.length < Math.floor(u * 10)) {
-var pt = arcPoint(u);
-rainbow.pawprints.push({ x: pt.x, y: pt.y + 2, life: 2.4 });
-}
-} else if (rainbow.t < 8.4) {
-rainbow.phase = 'star';
-} else {
-rainbow.phase = 'done';
-if (!rainbow.modalShown) {
-rainbow.modalShown = true;
-openAdoptModal(rainbow.memorial);
-}
-}
-for (var i = rainbow.pawprints.length - 1; i >= 0; i--) {
-rainbow.pawprints[i].life -= dt;
-if (rainbow.pawprints[i].life <= 0) rainbow.pawprints.splice(i, 1);
-}
-}
-function drawRainbowOverlay(ctx, simClock) {
-if (!rainbow.active) return;
-var duskAlpha = Math.min(0.62, (rainbow.t / 1.5) * 0.62);
-ctx.save();
-var grad = ctx.createLinearGradient(0, 0, 0, 88);
-grad.addColorStop(0, 'rgba(30, 20, 62, ' + duskAlpha.toFixed(2) + ')');
-grad.addColorStop(0.55, 'rgba(124, 58, 237, ' + (duskAlpha * 0.7).toFixed(2) + ')');
-grad.addColorStop(1, 'rgba(251, 146, 60, ' + (duskAlpha * 0.55).toFixed(2) + ')');
-ctx.fillStyle = grad;
-ctx.fillRect(0, 0, 96, 90);
-ctx.restore();
-if (rainbow.t >= 1.5) {
-var arcU = Math.min(1, (rainbow.t - 1.5) / 1.5);
-var fadeOut = rainbow.t > 7.4 ? Math.max(0, 1 - (rainbow.t - 7.4) / 1.0) : 1;
-if (fadeOut > 0.02) {
-var cols = [P.RED, P.ORANGE, P.YELLOW, P.GREEN, P.CYAN, P.INDIGO, P.VIOLET];
-ctx.save();
-ctx.globalAlpha = 0.88 * fadeOut;
-var steps = Math.floor(arcU * 64);
-for (var s = 0; s <= steps; s++) {
-var pt = arcPoint(s / 64);
-for (var c = 0; c < cols.length; c++) {
-ctx.fillStyle = cols[c];
-ctx.fillRect(Math.round(pt.x), Math.round(pt.y - 3 + c), 2, 2);
-}
-}
-ctx.restore();
-}
-}
-for (var pi = 0; pi < rainbow.pawprints.length; pi++) {
-var pp = rainbow.pawprints[pi];
-ctx.save();
-ctx.globalAlpha = Math.max(0, Math.min(1, pp.life / 2.4));
-ctx.fillStyle = P.YELLOW; ctx.fillRect(Math.round(pp.x), Math.round(pp.y), 2, 1);
-ctx.fillStyle = P.WHITE; ctx.fillRect(Math.round(pp.x) + 1, Math.round(pp.y) - 1, 1, 1);
-ctx.restore();
-}
-if (rainbow.phase === 'walk') {
-var wu = (rainbow.t - 3.0) / 4.0;
-var wp = arcPoint(wu);
-var wAlpha = wu > 0.72 ? Math.max(0, 1 - (wu - 0.72) / 0.28) : 1;
-var fName = 'walk' + ((Math.floor(simClock * 6) % 6) + 1);
-ctx.save();
-ctx.globalAlpha = wAlpha;
-var spr = K.SPRITES.dog[fName] || K.SPRITES.dog.idle;
-K.drawSprite(ctx, spr, Math.round(wp.x - 14), Math.round(wp.y - 21), false);
-ctx.restore();
-}
-if (rainbow.t >= 6.8) {
-var sx = rainbow.starX, sy = rainbow.starY;
-K.drawSprite(ctx, K.SPRITES.props.memorial_star, sx - 2, sy - 2, false);
-if (Math.sin(simClock * 5) > 0) {
-ctx.fillStyle = P.WHITE;
-ctx.fillRect(sx, sy - 3, 1, 1); ctx.fillRect(sx, sy + 3, 1, 1);
-ctx.fillRect(sx - 3, sy, 1, 1); ctx.fillRect(sx + 3, sy, 1, 1);
-}
-}
-}
-function drawMemorialStars(ctx, phase, t, st) {
-if (!st.memorials || !st.memorials.length) return;
-if (phase !== 'night' && phase !== 'dusk' && !rainbow.active) return;
-for (var i = 0; i < st.memorials.length; i++) {
-var m = st.memorials[i];
-K.drawSprite(ctx, K.SPRITES.props.memorial_star, m.starX - 2, m.starY - 2, false);
-if (Math.sin(t * 2.6 + i * 1.4) > 0.35) {
-ctx.fillStyle = P.WHITE;
-ctx.fillRect(m.starX, m.starY, 1, 1);
-}
-}
-}
-function openAdoptModal(mem) {
-var modal = document.getElementById('adoptModal');
-if (!modal) return;
-if (K.sheet) K.sheet.close();
-var title = document.getElementById('adoptTitle');
-var msg = document.getElementById('adoptMsg');
-var meta = document.getElementById('adoptMemorialMeta');
-var inp = document.getElementById('inpPuppyName');
-if (mem) {
-if (title) title.textContent = mem.name + ' crossed the rainbow bridge';
-if (msg) msg.textContent = 'A golden memorial star now shines gently in the night sky for ' + mem.name + '.';
-if (meta) meta.textContent = mem.name + ' · ' + mem.ageDays + ' days · Favourite toy: ' + mem.favToy;
-}
-if (inp) {
-var nextName = NAMES[nameIdx % NAMES.length];
-if (mem && nextName === mem.name) { nameIdx++; nextName = NAMES[nameIdx % NAMES.length]; }
-inp.value = nextName;
-nameIdx++;
-}
-modal.hidden = false;
-}
-function adoptPuppy(rawName) {
-var st = K.state.get();
-var nm = (rawName || 'Milo').trim().slice(0, 12) || 'Milo';
-var pup = K.state.makeDog({
-id: 'dog-' + Date.now(), name: nm, breed: 'charlie', coat: 'classic',
-adoptedAt: st.simNow, ageDays: 0
-});
-st.dogs[st.activeDogIdx] = pup;
-st.growthOverride = 'auto';
-st.wakeOverrideSec = 600;
-K.state.activeDog();
-resetRainbow();
-if (K.pet) {
-K.pet.clearActiveSeq();
-K.pet.data.x = 34; K.pet.data.y = 62; K.pet.data.tx = 34; K.pet.data.ty = 62;
-K.pet.data.action = 'greet'; K.pet.data.actionTimer = 3.2;
-K.pet.say('ARF! HI!', 3.2);
-K.pet.spawn('heart', 44, 56, 0, -10, 1.5);
-K.pet.spawn('sparkle', 52, 58, 2, -8, 1.2);
-}
-K.state.evaluateMood();
-if (K.health) K.health.pushAlert(st, 'good', 'Welcome home, puppy ' + nm + '!', nm);
-K.state.save();
-if (K.ui) K.ui.sync();
-}
-function resetRainbow() {
-rainbow.active = false;
-rainbow.phase = 'idle';
-rainbow.t = 0;
-rainbow.pawprints = [];
-rainbow.modalShown = false;
-var modal = document.getElementById('adoptModal');
-if (modal) modal.hidden = true;
-}
+var rainbow = { active: false, timer: 0, duration: 0, modalShown: false, memorial: null };
+function noop() {}
 K.rainbow = {
 data: rainbow,
-start: startRainbowBridge,
-update: updateRainbow,
-drawOverlay: drawRainbowOverlay,
-drawMemorialStars: drawMemorialStars,
-openAdoptModal: openAdoptModal,
-adoptPuppy: adoptPuppy,
-reset: resetRainbow
+start: noop,
+update: noop,
+drawOverlay: noop,
+drawMemorialStars: noop,
+openAdoptModal: noop,
+adoptPuppy: noop,
+reset: function () { rainbow.active = false; rainbow.timer = 0; rainbow.modalShown = false; rainbow.memorial = null; }
 };
 })(window.WUFFLET);
 </script>
@@ -5568,114 +5354,10 @@ var count = (st && st.retired) ? st.retired.length : 0;
 var nm = PUPPY_NAMES[count % PUPPY_NAMES.length];
 return nm === prevName ? PUPPY_NAMES[(count + 1) % PUPPY_NAMES.length] : nm;
 }
-function startRetirement(dog, st) {
-if (retire.active || !dog || !st || dog.health === 'DECEASED') return false;
-st.timeWarp = 1; st.idleNap = false; st.idleSec = 0;
-st.wakeOverrideSec = Math.max(st.wakeOverrideSec || 0, 300);
-if (W.focus && W.focus.isActive && W.focus.isActive(st)) st.focus.active = false;
-if (W.playdate && W.playdate.isActive && W.playdate.isActive(st)) { st.playdate.active = false; st.playdate.phase = 'idle'; }
-if (W.pet) {
-W.pet.clearActiveSeq();
-if (W.pairPlay) W.pairPlay.clear();
-var p = W.pet.data;
-p.sleepState = 'out'; p.action = 'retire'; p.actionTimer = 6.0;
-p.tx = 16; p.ty = 62; if (p.x < 26) p.x = 46; p.y = 62;
-W.pet.say('GOOD LIFE!', 2.2);
-}
-retire.active = true; retire.phase = 'walk'; retire.t = 0; retire.sparkleAcc = 0;
-retire.dogIdx = st.activeDogIdx || 0;
-retire.dogSnap = {
-name: dog.name, ageDays: Math.max(300, Math.round(dog.ageDays || 300)),
-favToy: computeFavToy(dog), breed: dog.breed || 'charlie', generation: dog.generation || 1
-};
-W.state.addLog(dog.name + ' is retiring after a full life');
-if (W.audio) W.audio.play('greet');
-if (W.ui) W.ui.sync();
-return true;
-}
-function finishRetirement() {
-var st = W.state.get();
-var snap = retire.dogSnap || { name: 'Charlie', ageDays: 300, favToy: 'Red Ball', generation: 1 };
-var heirloom = pickNextHeirloom(st);
-var pupName = pickPuppyName(snap.name, st);
-if (!Array.isArray(st.retired)) st.retired = [];
-st.retired.unshift({ name: snap.name, ageDays: snap.ageDays, favToy: snap.favToy, heirloom: heirloom.id, retiredAt: st.simNow });
-if (!Array.isArray(st.heirlooms)) st.heirlooms = [];
-if (st.heirlooms.indexOf(heirloom.id) < 0) st.heirlooms.push(heirloom.id);
-if (W.collectibles) {
-var owned = W.collectibles.normalizeList(st);
-if (owned.indexOf(heirloom.id) < 0) owned.push(heirloom.id);
-}
-if (W.engage) {
-W.engage.addAlbum(st, 'retired', 'Retired: ' + snap.name,
-snap.name + ', age ' + snap.ageDays + 'd, favourite toy: ' + snap.favToy + '. Passed down: ' + heirloom.name + '.');
-}
-var pup = W.state.makeDog({
-id: 'dog-' + Date.now(), name: pupName, breed: 'charlie', coat: 'classic',
-adoptedAt: st.simNow, ageDays: 0, heirloom: heirloom.id, generation: (snap.generation || 1) + 1
-});
-st.dogs[retire.dogIdx] = pup;
-st.growthOverride = 'auto';
-st.wakeOverrideSec = Math.max(st.wakeOverrideSec || 0, 300);
-W.state.activeDog();
-retire.active = false; retire.phase = 'idle'; retire.t = 0;
-if (W.pet) {
-W.pet.clearActiveSeq();
-var p = W.pet.data;
-p.sleepState = 'out'; p.x = 20; p.y = 62; p.tx = 38; p.ty = 62; p.dir = 1;
-p.action = 'greet'; p.actionTimer = 4.2;
-W.pet.say('HI! ARF!', 3.6);
-W.pet.spawn('heart', 44, 56, 0, -10, 1.5);
-W.pet.spawn('sparkle', 38, 54, -4, -10, 1.5);
-W.pet.spawn('sparkle', 50, 56, 4, -9, 1.5);
-}
-if (W.audio) W.audio.play('greet');
-W.state.evaluateMood();
-if (W.health) W.health.pushAlert(st, 'good', pup.name + ' arrived with heirloom: ' + heirloom.name + '!', pup.name);
-W.state.save();
-if (W.collectionUi) W.collectionUi.sync();
-if (W.ui) W.ui.sync();
-}
-function update(dt) {
-if (!retire.active) return;
-retire.t += dt;
-var p = W.pet ? W.pet.data : null;
-if (!p) return;
-retire.sparkleAcc += dt;
-if (retire.sparkleAcc >= 0.35) {
-retire.sparkleAcc = 0;
-W.pet.spawn('sparkle', p.x + 6 + Math.random() * 16, p.y - 2 + Math.random() * 8,
-(Math.random() - 0.5) * 6, -8 - Math.random() * 6, 1.2);
-}
-if (retire.t < 2.2) {
-retire.phase = 'walk';
-var dx = 16 - p.x;
-if (Math.abs(dx) > 1.2) { p.dir = dx > 0 ? 1 : -1; p.x += Math.sign(dx) * Math.min(Math.abs(dx), 16 * dt); }
-p.y = 62;
-} else if (retire.t < 4.6) {
-if (retire.phase !== 'wave') { retire.phase = 'wave'; p.x = 16; p.y = 62; p.dir = 1; W.pet.say('BYE PAL!', 2.4); }
-} else {
-finishRetirement();
-}
-}
-function checkRetirement(dog, st) {
-if (!dog || !st || retire.active || dog.health === 'DECEASED') return;
-if (st.growthOverride && st.growthOverride !== 'auto') return;
-if (dog.ageDays >= RETIRE_DAYS && W.state.activeDog() === dog) startRetirement(dog, st);
-}
-function drawOverlay(ctx, t) {
-if (!retire.active) return;
-var alpha = retire.phase === 'wave' ? (0.14 + 0.08 * Math.sin(t * 4)) : 0.08;
-ctx.save();
-ctx.fillStyle = 'rgba(232, 162, 74, ' + alpha.toFixed(2) + ')';
-ctx.fillRect(0, 0, 96, 90);
-if (retire.phase === 'wave') {
-var pulse = Math.floor(t * 6) % 2;
-ctx.fillStyle = W.PAL.YELLOW; ctx.fillRect(14, 54 - pulse, 2, 2); ctx.fillRect(38, 56 + pulse, 2, 2);
-ctx.fillStyle = W.PAL.WHITE; ctx.fillRect(26, 51, 2, 2);
-}
-ctx.restore();
-}
+function startRetirement() { return false; }
+function checkRetirement() {}
+function update() {}
+function drawOverlay() {}
 function drawHeirloomOnDog(ctx, dog, ix, iy, flipX, front, poseName, scale, t) {
 if (!dog || !dog.heirloom) return;
 var hide = (poseName === 'sleep' || poseName === 'sick_lie1' || poseName === 'sick_lie2' || poseName === 'back1' || poseName === 'back2');
@@ -5706,22 +5388,14 @@ st.simNow += 30 * 86400000;
 st.lastActiveAt = st.simNow;
 W.state.syncMinutesFromNow();
 W.state.addLog(dog.name + ' aged +30 days (' + Math.floor(dog.ageDays) + 'd)');
-if (dog.ageDays >= RETIRE_DAYS) startRetirement(dog, st);
-else if (W.pet) {
+if (W.pet) {
 var stg = W.state.getGrowthStage(dog);
 W.pet.say(stg === 'senior' ? 'WISE PAWS' : (stg === 'adult' ? 'GROWN UP!' : 'PUPPY!'), 2.6);
 }
 W.state.save();
 if (W.ui) W.ui.sync();
 }
-function jumpToRetirement(st) {
-st = st || W.state.get();
-var dog = W.state.activeDog();
-if (!dog || dog.health === 'DECEASED') return;
-st.growthOverride = 'auto';
-dog.ageDays = RETIRE_DAYS;
-startRetirement(dog, st);
-}
+function jumpToRetirement() {}
 function pickSeniorLine(kind) {
 var list = SENIOR_LINES[kind] || SENIOR_LINES.greet;
 return list[Math.floor(Math.random() * list.length)];
@@ -5730,7 +5404,7 @@ W.lifecycle = {
 RETIRE_DAYS: RETIRE_DAYS, HEIRLOOMS: HEIRLOOMS, GOLDEN_BALL_SPR: GOLDEN_BALL_SPR,
 data: retire, isRetiring: function () { return retire.active; },
 getHeirloomMeta: getHeirloomMeta, startRetirement: startRetirement,
-finishRetirement: finishRetirement, checkRetirement: checkRetirement,
+finishRetirement: function () {}, checkRetirement: checkRetirement,
 update: update, drawOverlay: drawOverlay, drawHeirloomOnDog: drawHeirloomOnDog,
 agePlus30: agePlus30, jumpToRetirement: jumpToRetirement, pickSeniorLine: pickSeniorLine,
 reset: function () { retire.active = false; retire.phase = 'idle'; retire.t = 0; }
@@ -5769,7 +5443,7 @@ el.className = 'calm-toast';
 txt.textContent = entry.text;
 el.hidden = false;
 clearTimeout(toastTimer);
-var ms = (entry.level === 'urgent' || entry.level === 'memorial') ? 6500 : 4200;
+var ms = entry.level === 'urgent' ? 6500 : 4200;
 toastTimer = setTimeout(function () { el.hidden = true; }, ms);
 }
 function triggerAlertOnce(st, dog, key, level, text) {
@@ -5779,7 +5453,7 @@ dog.alertedStages[key] = true;
 pushAlert(st, level, text, dog.name);
 }
 function stepDog(dog, hours, st) {
-if (dog.health === 'DECEASED') return;
+if (dog.health === 'DECEASED') { dog.health = 'CRITICAL'; dog.isSick = true; }
 if (dog.cureTimer > 0) {
 dog.cureTimer = Math.max(0, dog.cureTimer - hours);
 if (dog.cureTimer <= 0) {
@@ -5803,13 +5477,6 @@ if (st.gentleMode && dog.hoursSinceMeal >= 167) dog.hoursSinceMeal = 167;
 var h = dog.hoursSinceMeal;
 var nm = dog.name;
 var prev = dog.health;
-if (h >= 168 && !st.gentleMode) {
-dog.health = 'DECEASED';
-dog.isSick = true;
-triggerAlertOnce(st, dog, 'h168', 'memorial', nm + ' crossed the Rainbow Bridge. A star shines for him.');
-if (prev !== 'DECEASED' && K.state.activeDog() === dog && K.rainbow) K.rainbow.start(dog, st);
-return;
-}
 if (h >= 96) {
 dog.health = 'CRITICAL';
 dog.isSick = true;
@@ -5936,6 +5603,7 @@ pet.walk.stopIdx += 1;
 sayFor(pet, 'SNIFF..', 1.2);
 }
 function startWalk() {
+if (W.sulk && W.sulk.blocksSelected()) return; // sulking dog ignores interaction
 var st = W.state.get(), dog = W.state.activeDog();
 var idx = (st.activeDogIdx === 1 && st.dogs.length > 1 && W.dog2) ? 1 : 0;
 var pet = idx === 1 ? W.dog2.actor : W.pet.data;
@@ -6073,6 +5741,15 @@ follow: follow,
 canFollow: canFollow,
 sitsOut: function (actor, dog) { var w = walker(); return !!(w && w !== actor && !canFollow(dog, actor)); },
 isActive: function () { return !!walker(); },
+cancel: function () {
+var w = walker();
+if (!w) return false;
+var comp = (w === W.pet.data) ? (W.dog2 && W.dog2.actor) : W.pet.data;
+w.walk = null; w.action = 'idle'; w.actionTimer = 0; w.tx = w.x;
+if (comp && comp.walkAlong) { comp.walkAlong = false; comp.tx = comp.x; if (comp.action === 'walk') comp.action = 'idle'; }
+steerInput = 0;
+return true;
+},
 getSteer: function () { return steerInput; }
 };
 })(window.WUFFLET);
@@ -6112,6 +5789,7 @@ dog.muddyPaws.push({ x: px, y: py });
 if (dog.muddyPaws.length > 6) dog.muddyPaws.shift();
 }
 function giveMedicine() {
+if (W.sulk && W.sulk.blocksSelected()) return; // sulking dog ignores interaction
 var st = W.state.get(), sel = selected(st), dog = sel.dog, pet = sel.actor;
 if (dog.health === 'DECEASED') return;
 if (st.mood === 'SLEEPING') st.wakeOverrideSec = Math.max(st.wakeOverrideSec, 180);
@@ -6131,6 +5809,7 @@ if (W.audio) W.audio.play('feed');
 W.state.addLog('Medicine (' + dog.name + ') -> ' + (useCheese ? 'Cheese-wrapped pill' : 'Pill hidden in treat'));
 }
 function startBath() {
+if (W.sulk && W.sulk.blocksSelected()) return; // sulking dog ignores interaction
 var st = W.state.get(), sel = selected(st), dog = sel.dog, pet = sel.actor;
 if (dog.health === 'DECEASED') return;
 if (dog.overfedSec > 0) { sel.say('Too full…', 2.4); return; }
@@ -6178,6 +5857,7 @@ if (W.audio) W.audio.play('zoomies');
 return true;
 }
 function visitVet() {
+if (W.sulk && W.sulk.blocksSelected()) return; // sulking dog ignores interaction
 var st = W.state.get(), sel = selected(st), dog = sel.dog, pet = sel.actor;
 if (dog.health === 'DECEASED') return;
 var today = W.state.simDayKey(st.simNow);
@@ -8472,6 +8152,7 @@ spawn('crumb', pet.bone.x + 2, pet.bone.y + 2, (Math.random() - 0.5) * 24, -10 -
 var dog = (st.dogs && st.dogs[0]) || (W.state.activeDog ? W.state.activeDog() : { health: 'FINE', todayEvents: ['ball'] });
 if (W.care) W.care.updateCare(pet, dt, st, w);
 if (W.pairPlay) W.pairPlay.update(dt, t, st);
+if (W.sulk) W.sulk.update(dt);
 if (W.dog2) W.dog2.update(dt, t, st, w);
 if (W.dog2Zoomies) W.dog2Zoomies.tick(dt, st);
 if (W.cheer) W.cheer.tick(dt, st);
@@ -8517,6 +8198,7 @@ if (pet.particles[fpi].life <= 0) pet.particles.splice(fpi, 1);
 }
 return;
 }
+var sulkOwns0 = !!(W.sulk && W.sulk.isActive(0));
 if (W.nap) W.nap.step(dt, st, dog, pet);
 if (pet.action !== 'fetch' && pet.action !== 'feed' && pet.action !== 'walk' && pet.action !== 'bath' && pet.action !== 'vet' && pet.action !== 'pair' && pet.action !== 'wake_greet' && pet.actionTimer > 0) {
 pet.actionTimer -= dt;
@@ -8531,6 +8213,7 @@ var walker = (W.walk && W.walk.walker) ? W.walk.walker() : null;
 if (walker && walker !== pet && W.walk.canFollow(dog, pet)) {
 if (SEQUENCE_ACTIONS[pet.action]) clearActiveSeq();
 W.walk.follow(pet, walker, dt, 62);
+} else if (sulkOwns0) {
 } else if (W.state.moodOf(0) === 'SLEEPING' && pet.action !== 'fetch' && pet.action !== 'med' && pet.action !== 'bath' && pet.action !== 'vet' && pet.action !== 'pair' && pet.action !== 'wake_greet') {
 clearActiveSeq();
 pet.queuedBall = null;
@@ -8794,7 +8477,11 @@ var dog1 = st.dogs[1];
 if (actor.bubbleTimer > 0) actor.bubbleTimer = Math.max(0, actor.bubbleTimer - dt);
 if (actor.perkTimer > 0) actor.perkTimer = Math.max(0, actor.perkTimer - dt);
 if (dog1.health === 'DECEASED') { actor.sleepState = 'out'; return; }
-if (W.pairPlay && W.pairPlay.isActive()) return;
+if (W.pairPlay && W.pairPlay.isActive() && !(W.sulk && (W.sulk.isActive(0) || W.sulk.isActive(1)))) return;
+if (W.sulk && W.sulk.isActive(1)) {
+if (actor.action !== 'sulk_angry' && actor.action !== 'sulk_run' && actor.action !== 'sulk_hide' && actor.action !== 'sulk_exit') actor.action = 'sulk_hide';
+return;
+}
 if (actor.action === 'pair') { actor.action = 'idle'; actor.actionTimer = 0; actor.tx = actor.x; }
 if (actor.action === 'walk' && actor.walk) { actor.sleepState = 'out'; actor.walkAlong = false; return; }
 var wkr = W.walk && W.walk.walker ? W.walk.walker() : null;
@@ -9483,6 +9170,7 @@ W.state.applyDelta({ hunger: 35, love: over ? 2 : 5 }, idx);
 return over;
 }
 function actFeed() {
+if (W.sulk && W.sulk.blocksSelected()) return; // sulking dog ignores interaction
 var pet = W.pet.data, st = W.state.get(), dog = W.state.activeDog();
 if (dog.health === 'DECEASED') return;
 touchInteract(dog, st);
@@ -9537,6 +9225,7 @@ if (W.audio) W.audio.play('feed');
 W.state.save();
 }
 function actBall(side, force) {
+if (W.sulk && W.sulk.blocksSelected()) return; // sulking dog ignores interaction
 var pet = W.pet.data, st = W.state.get(), dog = W.state.activeDog();
 if (dog.health === 'DECEASED') return;
 touchInteract(dog, st);
@@ -9608,6 +9297,7 @@ W.state.addLog((wasSleeping ? 'Wake & Fetch ' : 'Fetch ') + (side < 0 ? 'Left' :
 if (W.audio) W.audio.play('ball');
 }
 function actPet() {
+if (W.sulk && W.sulk.blocksSelected()) return; // sulking dog ignores interaction
 var pet = W.pet.data, st = W.state.get(), dog = W.state.activeDog();
 if (dog.health === 'DECEASED') return;
 touchInteract(dog, st);
@@ -9653,6 +9343,7 @@ for (var i = 0; i < 3; i++) W.pet.spawn('heart', target.x + 6 + i * 6, target.y 
 if (W.audio) W.audio.play('pet');
 }
 function actCall() {
+if (W.sulk && W.sulk.blocksSelected()) return; // sulking dog ignores interaction
 var pet = W.pet.data, st = W.state.get(), dog = W.state.activeDog();
 if (dog.health === 'DECEASED') return;
 touchInteract(dog, st);
@@ -9666,6 +9357,7 @@ W.state.applyDelta({ love: 10 }); W.state.addLog('Long-Press -> Call Over (+10 L
 if (W.audio) W.audio.play('greet');
 }
 function actShake() {
+if (W.sulk && W.sulk.blocksSelected()) return; // sulking dog ignores interaction
 var pet = W.pet.data, st = W.state.get(), dog = W.state.activeDog();
 if (dog.health === 'DECEASED') return;
 touchInteract(dog, st);
@@ -9709,6 +9401,7 @@ W.state.applyDelta({ fun: 5 }); W.state.addLog('Tilt ' + (dir < 0 ? 'Left' : 'Ri
 if (W.audio) W.audio.play('ball');
 }
 function actApproach() {
+if (W.sulk && W.sulk.blocksSelected()) return; // sulking dog ignores interaction
 var pet = W.pet.data, st = W.state.get(), dog = W.state.activeDog();
 if (dog.health === 'DECEASED') return;
 if (isOverfed(dog)) { rejectOverfed(dog, st.activeDogIdx); return; }
@@ -9734,6 +9427,7 @@ W.state.addLog('Approach -> ' + greet + ' (+8 Love)');
 if (W.audio) W.audio.play('greet');
 }
 function actRopeTug() {
+if (W.sulk && W.sulk.blocksSelected()) return; // sulking dog ignores interaction
 var st = W.state.get(), dog = W.state.activeDog();
 if (dog.health === 'DECEASED') return;
 touchInteract(dog, st);
@@ -9757,6 +9451,7 @@ W.pet.say('TUG!!', 2.2); W.state.addLog('Rope tug solo (+16 Fun)');
 if (W.audio) W.audio.play('yap');
 }
 function actGlassTap() {
+if (W.sulk && W.sulk.blocksSelected()) return; // sulking dog ignores interaction
 var pet = W.pet.data, dog = W.state.activeDog();
 if (dog.health === 'DECEASED') return;
 if (isOverfed(dog)) { rejectOverfed(dog, W.state.get().activeDogIdx); return; }
@@ -9881,6 +9576,10 @@ if (name === 'tired_lie') return 'lie';
 return m ? m[1] + (parseInt(m[2], 10) - 6) : name;
 }
 function pickPose(actor, dogIdx, st, dog, w, t) {
+if (W.sulk && W.sulk.isActive(dogIdx)) {
+var sp = W.sulk.pose(dogIdx, t);
+if (sp) return sp;
+}
 if (W.pairPlay && W.pairPlay.isActive()) {
 var pp = W.pairPlay.resolvePose(dogIdx, t);
 if (pp) return pp;
@@ -10140,10 +9839,12 @@ if (d1 && W.dog2 && d1.health !== 'DECEASED') drawActor(ctx, W.dog2.actor, d1, 1
 ov.drawParticles(ctx, pet, pal, isFloat);
 return;
 }
-var sleepingIn = (W.state.moodOf(0) === 'SLEEPING' && pet.sleepState === 'inside' &&
+var sulkIn0 = !!(W.sulk && W.sulk.isHiding(0) && pet.sleepState === 'inside');
+var sulkIn1 = !!(W.sulk && W.dog2 && W.sulk.isHiding(1) && W.dog2.actor.sleepState === 'inside');
+var sleepingIn = sulkIn0 || (W.state.moodOf(0) === 'SLEEPING' && pet.sleepState === 'inside' &&
 pet.action !== 'fetch' && pet.action !== 'med' && pet.action !== 'bath' && pet.action !== 'vet' && pet.action !== 'pair' && pet.action !== 'wake_greet');
 var hasD1 = !!(d1 && d1.health !== 'DECEASED' && W.dog2);
-var d1In = hasD1 && W.state.moodOf(1) === 'SLEEPING' && W.dog2.actor.sleepState === 'inside';
+var d1In = hasD1 && (sulkIn1 || (W.state.moodOf(1) === 'SLEEPING' && W.dog2.actor.sleepState === 'inside'));
 if (sleepingIn || d1In) {
 var v5r = W.petRenderV5, both = sleepingIn && d1In;
 var inside = both ? [d0, d1] : (sleepingIn ? [d0] : [d1]);
@@ -10166,6 +9867,7 @@ var pName = (pet.twitchTimer > 0 && Math.floor(t * 10) % 2) ? 'peek_sleep_twitch
 drawDogFrame(ctx, b0, pName, 9, 60, false, 1);
 }
 if (sleepingIn && pet.dreamActive > 0) ov.drawDreamCloud(ctx, pet.dreamIcon, t);
+if (W.sulk && W.sulk.draw) W.sulk.draw(ctx);
 ov.drawParticles(ctx, pet, pal, isFloat);
 return;
 }
@@ -10216,6 +9918,7 @@ if (v5Ball) W.sceneV5.drawBall(ctx.real, W.toScene(pet.droppedBall.x), W.toScene
 else W.drawSprite(ctx, d0BallSpr, pet.droppedBall.x - 3, pet.droppedBall.y - 4, false);
 ctx.restore();
 }
+if (W.sulk && W.sulk.draw) W.sulk.draw(ctx);
 ov.drawParticles(ctx, pet, pal, isFloat);
 }
 W.petRender = { draw: drawPet, resolveOutfit: resolveOutfit, pickPose: pickPose, dog2DrawsBehind: dog2DrawsBehind };
@@ -10452,6 +10155,9 @@ tone(ac, 523, 523, 45, 0, 'square', 0.03);
 tone(ac, 659, 659, 45, 45, 'square', 0.03);
 tone(ac, 784, 784, 45, 90, 'square', 0.03);
 tone(ac, 1046, 1046, 60, 135, 'square', 0.032);
+} else if (cue === 'growl') {
+tone(ac, 150, 95, 220, 0, 'sawtooth', 0.05);
+tone(ac, 130, 85, 200, 240, 'sawtooth', 0.045);
 } else if (cue === 'sleep') {
 tone(ac, 523, 392, 240, 0, 'triangle', 0.035);
 }
@@ -10643,6 +10349,12 @@ if (held >= 700) {
 dispatch('call');
 return;
 }
+if (K.sulk && K.sulk.topTap()) {
+clearTimeout(topTapTimer);
+topTapCount = 0;
+if (K.ui) K.ui.sync();
+return;
+}
 topTapCount += 1;
 if (topTapCount === 1) {
 topTapTimer = setTimeout(function () {
@@ -10747,13 +10459,7 @@ return ((window.screen.orientation.angle % 360) + 360) % 360;
 return typeof window.orientation === 'number' ? ((window.orientation % 360) + 360) % 360 : 0;
 }
 function extractTiltAxis(ev) {
-var g = typeof ev.gamma === 'number' ? ev.gamma : null;
-var b = typeof ev.beta === 'number' ? ev.beta : null;
-var ang = getScreenAngle();
-if (ang === 90 && b !== null) return b;
-if (ang === 270 && b !== null) return -b;
-if (ang === 180 && g !== null) return -g;
-return g;
+return tiltAxisValue(typeof ev.gamma === 'number' ? ev.gamma : null, typeof ev.beta === 'number' ? ev.beta : null, getScreenAngle());
 }
 function syncUi() {
 if (els.status) els.status.textContent = statusText;
@@ -10800,43 +10506,83 @@ mag = Math.abs(Math.sqrt(gx * gx + gy * gy + gz * gz) - 9.81);
 } else return;
 processShakeMagnitude(mag, Date.now());
 }
-function processTiltAngle(rawAngle, bypassNeutral, now) {
-if (typeof rawAngle !== 'number' || isNaN(rawAngle)) return;
-if (bypassNeutral) {
-if (neutralAngle === null) neutralAngle = 0;
-} else if (neutralAngle === null) {
-neutralAngle = rawAngle;
-smoothGamma = 0;
-lastOrientAt = now;
-return;
+var TILT = { alpha: 0.1, deadzone: 10, trigger: 15, holdMs: 400, rateMs: 1500, calibSamples: 8, steerFull: 25 };
+function tiltAxisValue(gamma, beta, screenAngle) {
+var g = typeof gamma === 'number' ? gamma : null;
+var b = typeof beta === 'number' ? beta : null;
+var ang = ((screenAngle % 360) + 360) % 360;
+if (ang === 90 && b !== null) return b;
+if (ang === 270 && b !== null) return -b;
+if (ang === 180 && g !== null) return -g;
+return g;
 }
-var rel = clamp(bypassNeutral ? rawAngle : (rawAngle - neutralAngle), -90, 90);
-var dtMs = lastOrientAt ? (now - lastOrientAt) : 200;
-lastOrientAt = now;
-var alpha = dtMs >= 80 ? 0.9 : 0.35;
-smoothGamma += alpha * (rel - smoothGamma);
-var absG = Math.abs(smoothGamma);
-var walking = !!(K.walk && K.walk.isActive && K.walk.isActive());
+function angleDelta(value, baseline) {
+var d = value - baseline;
+while (d >= 180) d -= 360;
+while (d < -180) d += 360;
+return d;
+}
+function ema(prev, next, alpha) { return prev + alpha * (next - prev); }
+function newTiltState() {
+return { baseline: null, calib: [], filtered: 0, dir: 0, pendingDir: 0, pendingSince: 0, lastReactAt: -1e12, lastSteer: 0 };
+}
+function stepTilt(ts, rel, now, walking) {
+ts.filtered = ema(ts.filtered, rel, TILT.alpha);
+var f = ts.filtered, af = Math.abs(f), react = 0;
 if (walking) {
-if (absG <= TILT_DEAD_ZONE) {
-if (K.walk) K.walk.setSteer(0);
-} else {
-var norm = clamp((absG - TILT_DEAD_ZONE) / 28, 0, 1) * (smoothGamma < 0 ? -1 : 1);
-if (K.walk) K.walk.setSteer(norm);
+ts.dir = 0; ts.pendingDir = 0;
+var mag = af <= TILT.deadzone ? 0 : Math.min(1, (af - TILT.deadzone) / (TILT.steerFull - TILT.deadzone));
+var steer = mag === 0 ? 0 : (f < 0 ? -mag : mag);
+steer = Math.round(steer * 20) / 20;
+ts.lastSteer = steer;
+return { filtered: f, react: 0, steer: steer, activeDir: 0 };
 }
+if (ts.lastSteer !== 0) ts.lastSteer = 0;
+if (ts.dir !== 0) {
+if (af <= TILT.deadzone) ts.dir = 0;
+return { filtered: f, react: 0, steer: 0, activeDir: ts.dir };
+}
+if (af < TILT.trigger) { ts.pendingDir = 0; return { filtered: f, react: 0, steer: 0, activeDir: 0 }; }
+var d = f < 0 ? -1 : 1;
+if (ts.pendingDir !== d) { ts.pendingDir = d; ts.pendingSince = now; return { filtered: f, react: 0, steer: 0, activeDir: 0 }; }
+if (now - ts.pendingSince < TILT.holdMs) return { filtered: f, react: 0, steer: 0, activeDir: 0 };
+ts.dir = d; ts.pendingDir = 0;
+if (now - ts.lastReactAt >= TILT.rateMs) { ts.lastReactAt = now; react = d; }
+return { filtered: f, react: react, steer: 0, activeDir: d };
+}
+var tiltState = newTiltState();
+function applyTiltResult(res, walking) {
+smoothGamma = res.filtered;
+if (walking) {
+if (K.walk && K.walk.setSteer) K.walk.setSteer(res.steer);
 return;
 }
 if (K.walk && K.walk.getSteer && K.walk.getSteer() !== 0) K.walk.setSteer(0);
-if (absG <= (TILT_DEAD_ZONE - TILT_HYST)) { tiltActiveDir = 0; return; }
-if (absG >= TILT_TRIGGER) {
-var dir = smoothGamma < 0 ? -1 : 1;
-if (dir !== tiltActiveDir && (now - lastTiltAt >= TILT_DEBOUNCE_MS)) {
-tiltActiveDir = dir;
-lastTiltAt = now;
+if (res.react !== 0) {
 if (K.nap && K.nap.noteActivity(true)) return;
-if (K.input) K.input.dispatch(dir < 0 ? 'tiltL' : 'tiltR');
+if (K.input) K.input.dispatch(res.react < 0 ? 'tiltL' : 'tiltR');
 }
 }
+function processTiltAngle(rawAngle, bypassNeutral, now) {
+if (typeof rawAngle !== 'number' || isNaN(rawAngle)) return;
+if (bypassNeutral) {
+if (tiltState.baseline === null) tiltState.baseline = 0;
+} else if (tiltState.baseline === null) {
+tiltState.calib.push(rawAngle);
+if (tiltState.calib.length >= TILT.calibSamples) {
+var sum = 0;
+for (var ci = 0; ci < tiltState.calib.length; ci++) sum += tiltState.calib[ci];
+tiltState.baseline = sum / tiltState.calib.length;
+tiltState.calib = [];
+statusText = 'Motion on (calibrated)';
+syncUi();
+}
+return;
+}
+neutralAngle = tiltState.baseline;
+var rel = clamp(bypassNeutral ? rawAngle : angleDelta(rawAngle, tiltState.baseline), -90, 90);
+var walking = !!(K.walk && K.walk.isActive && K.walk.isActive());
+applyTiltResult(stepTilt(tiltState, rel, now, walking), walking);
 }
 function onDeviceOrientation(ev) {
 if (!enabled) return;
@@ -10848,7 +10594,7 @@ if (!enabled) {
 window.addEventListener('devicemotion', onDeviceMotion);
 window.addEventListener('deviceorientation', onDeviceOrientation);
 }
-enabled = true; neutralAngle = null; smoothGamma = 0; tiltActiveDir = 0;
+enabled = true; neutralAngle = null; smoothGamma = 0; tiltActiveDir = 0; tiltState = newTiltState();
 lastOrientAt = 0; shakePeaks = []; statusCode = 'on'; statusText = 'Motion on';
 savePromptDismissed();
 syncUi();
@@ -10886,7 +10632,7 @@ return 'on';
 });
 }
 function recalibrate() {
-neutralAngle = null; smoothGamma = 0; tiltActiveDir = 0;
+neutralAngle = null; smoothGamma = 0; tiltActiveDir = 0; tiltState = newTiltState();
 if (K.walk) K.walk.setSteer(0);
 statusText = 'Motion on (recalibrated)';
 syncUi();
@@ -10902,12 +10648,20 @@ return processShakeMagnitude(SHAKE_THRESHOLD + 6, now + 160);
 }
 if (opts.type === 'tilt') {
 var g = Number(opts.gamma) || 0;
-lastOrientAt = 0;
-if (Math.abs(g) <= TILT_DEAD_ZONE) tiltActiveDir = 0;
+if (Math.abs(g) <= TILT.deadzone) { tiltState.dir = 0; }
 processTiltAngle(g, true, now);
 return smoothGamma;
 }
 return false;
+}
+function bindLongPressRecal(el) {
+if (!el) return;
+var timer = null;
+el.addEventListener('pointerdown', function () {
+clearTimeout(timer);
+timer = setTimeout(function () { if (enabled) recalibrate(); }, 1200);
+});
+['pointerup', 'pointerleave', 'pointercancel'].forEach(function (n) { el.addEventListener(n, function () { clearTimeout(timer); }); });
 }
 function init() {
 var ids = {
@@ -10922,11 +10676,14 @@ if (els.btnEnable) els.btnEnable.addEventListener('click', function () { enable(
 if (els.btnPromptEnable) els.btnPromptEnable.addEventListener('click', function () { enable(); });
 if (els.btnPromptDismiss) els.btnPromptDismiss.addEventListener('click', function () { savePromptDismissed(); syncUi(); });
 if (els.btnRecal) els.btnRecal.addEventListener('click', recalibrate);
+bindLongPressRecal(els.btnRecal);
+bindLongPressRecal(els.btnEnable);
 syncUi();
 }
 K.motion = {
 init: init, enable: enable, recalibrate: recalibrate, simulate: simulate, syncUi: syncUi,
 isEnabled: function () { return enabled; },
+tiltMath: { tiltAxisValue: tiltAxisValue, angleDelta: angleDelta, ema: ema, stepTilt: stepTilt, newTiltState: newTiltState, TILT: TILT },
 getStatus: function () { return { code: statusCode, text: statusText, smoothGamma: smoothGamma, neutral: neutralAngle }; }
 };
 })(window.WUFFLET);
@@ -11789,7 +11546,6 @@ var NEED_META = [
 var els = {};
 function getStatusInfo(st, dog) {
 var nm = dog.name || 'Charlie';
-if (dog.health === 'DECEASED') return { dot: 'danger', text: nm + ' crossed the Rainbow Bridge' };
 if (K.lifecycle && K.lifecycle.isRetiring && K.lifecycle.isRetiring()) return { dot: 'ok', text: nm + ' is retiring happily' };
 if (K.social && K.social.isCalendarActive && K.social.isCalendarActive()) {
 return { dot: 'warn', text: 'Meeting in 5 min' };
@@ -12780,7 +12536,6 @@ return 'wufflet.pet/sit/DEMO123?tok=' + sitterToken + '&exp=' + expDate;
 }
 function renderPackTab(host, st) {
 var dogs = st.dogs || [];
-var mems = st.memorials || [];
 var html = '<div class="ph-sec-head"><h3 class="ph-sec-title">Your Pack</h3>' +
 (dogs.length < 2 ? '<button type="button" class="ph-small-btn" id="phBtnAdopt2">Add 2nd dog</button>' : '<span class="ph-meta-count">2 of 2</span>') +
 '</div>';
@@ -12792,20 +12547,6 @@ html += '<div class="ph-pack-card"><div><strong>' + esc(d.name) + '</strong>' +
 '<div class="ph-pack-meta">' + esc(bName) + ' · ' + esc(d.dominantTrait || 'Balanced') + ' · ' + Math.floor(d.ageDays || 0) + 'd · ' + happy + '%</div></div>' +
 (i === 1 ? '<button type="button" class="sheet-btn danger-btn" id="phBtnRem2">Remove</button>' : '<span class="ph-meta-count">Lead</span>') +
 '</div>';
-}
-html += '<div class="ph-sec-head"><h3 class="ph-sec-title">Memorial Stars</h3>' +
-'<span class="ph-meta-count">' + mems.length + '</span></div>';
-if (!mems.length) {
-html += '<div class="ph-card"><p class="ph-empty">Dogs who cross the Rainbow Bridge shine here and in the night sky forever.</p></div>';
-} else {
-for (var m = 0; m < mems.length; m++) {
-var star = mems[m];
-html += '<div class="ph-star-card">' +
-'<svg class="ph-star-ico" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M12 2l2.6 6.4L21 9.3l-5 4.2 1.6 6.5L12 16.5 6.4 20 8 13.5 3 9.3l6.4-.9L12 2z"/></svg>' +
-'<div><strong>' + esc(star.name) + '</strong>' +
-'<div class="ph-pack-meta">' + esc(star.dominantTrait || 'Balanced') + ' · ' + esc(star.ageDays) + 'd · ' + esc(star.favToy || 'Red Ball') + '</div>' +
-'<div class="ph-pack-meta">' + esc(star.bestCaption || '') + '</div></div></div>';
-}
 }
 host.innerHTML = html;
 var btnAdd = host.querySelector('#phBtnAdopt2');
@@ -12827,7 +12568,7 @@ host.innerHTML =
 '<button type="button" class="seg-btn' + (!st.gentleMode ? ' active' : '') + '" data-ph-lm="classic">Classic</button>' +
 '<button type="button" class="seg-btn' + (st.gentleMode ? ' active' : '') + '" data-ph-lm="cozy">Cozy</button>' +
 '</div></div>' +
-'<p class="ph-help">' + (st.gentleMode ? 'Cozy: He can get sick but never dies.' : 'Classic: Real stakes — after a week without food he crosses the rainbow bridge.') + '</p>' +
+'<p class="ph-help">' + (st.gentleMode ? 'Cozy: He can get sick but never dies.' : 'Classic: Needs drop faster; long neglect makes him sick, never worse than that.') + '</p>' +
 '</div>' +
 '<div class="ph-card">' +
 '<div class="ph-sec-head"><h3 class="ph-sec-title">Pet-sitter link</h3><span class="ph-meta-count">Care-only demo</span></div>' +
@@ -13206,10 +12947,6 @@ for (var li = 0; li < lBtns.length; li++) {
 lBtns[li].addEventListener('click', function () {
 var v = this.getAttribute('data-jump');
 if (v === 'age30' && K.lifecycle) K.lifecycle.agePlus30();
-else if (v === 'retire' && K.lifecycle) {
-if (K.sheet) K.sheet.close();
-K.lifecycle.jumpToRetirement();
-}
 sync();
 });
 }
@@ -13336,7 +13073,7 @@ var stage = K.state.getGrowthStage(dog);
 var rec = dog.cureTimer > 0 ? (' · Cure ' + dog.cureTimer.toFixed(1) + 'h') : '';
 els.status.textContent =
 dog.name + ' (' + stage + ', ' + Math.floor(dog.ageDays) + 'd) · ' +
-dog.health + rec + ' · Stars: ' + st.memorials.length;
+dog.health + rec + '';
 }
 if (els.selPersonality) els.selPersonality.value = dog.personalityOverride || 'auto';
 if (els.lifeModeGroup) {
@@ -13351,7 +13088,7 @@ lmBtns[lmi].setAttribute('aria-pressed', isAct ? 'true' : 'false');
 if (els.lifeModeNote) {
 els.lifeModeNote.textContent = st.gentleMode
 ? 'Cozy: He can get sick but never dies.'
-: 'Classic: Real stakes — after a week without food he crosses the rainbow bridge.';
+: 'Classic: Needs drop faster; long neglect makes him sick, never worse than that.';
 }
 if (els.chkVacation) els.chkVacation.checked = !!st.vacationMode;
 if (els.speedGroup) {
@@ -15022,6 +14759,179 @@ tick: tick, trigger: trigger, onFocusComplete: onFocusComplete,
 lines: function () { return { general: GENERAL, persona: PERSONA, tod: TOD, focus: FOCUS_DONE }; },
 nextInSec: function () { return Math.round(nextAt); },
 lastLine: function () { return lastLine; }
+};
+})(window.WUFFLET);
+</script>
+  <script>
+/* js/sulk.js */
+window.WUFFLET = window.WUFFLET || {};
+(function (W) {
+var TAP_WINDOW_MS = 2000, TAPS_NEEDED = 3;
+var ANGRY_SEC = 1.5, HIDE_SEC = 30, EXIT_SEC = 2.2, RUN_SPEED = 46, EXIT_SPEED = 9;
+var DOOR_X = [9, 12], EXIT_X = [30, 50];
+var dogs = [null, null];
+var taps = [];
+function actorOf(i) { return i === 1 ? (W.dog2 && W.dog2.actor) : W.pet.data; }
+function hasDog(i, st) { return i === 0 || !!(st.dogs && st.dogs.length > 1 && W.dog2 && st.dogs[1].health !== 'DECEASED'); }
+function selectedIdx(st) { return (st.activeDogIdx === 1 && hasDog(1, st)) ? 1 : 0; }
+function isActive(i) { return !!dogs[i]; }
+function isHiding(i) { var d = dogs[i]; return !!(d && (d.phase === 'toHouse' || d.phase === 'hiding')); }
+function blocksDog(i) { return isActive(i); }
+function blocksSelected() {
+var st = W.state.get();
+return blocksDog(selectedIdx(st));
+}
+function say(i, text, dur) { if (i === 1 && W.dog2 && W.dog2.say) W.dog2.say(text, dur); else if (W.pet.say) W.pet.say(text, dur); }
+function endActivities(i) {
+var a = actorOf(i);
+if (W.pairPlay && W.pairPlay.isActive()) W.pairPlay.clear();
+if (W.walk && W.walk.isActive() && W.walk.cancel) W.walk.cancel();
+if (i === 0) W.pet.clearActiveSeq();
+else if (W.dog2 && W.dog2.clearSeq) W.dog2.clearSeq();
+if (a.action === 'pair' || a.action === 'walk') { a.action = 'idle'; a.actionTimer = 0; }
+a.walkAlong = false;
+a.queuedBall = null;
+a.quirk = null;
+a.tx = a.x;
+}
+function start(i) {
+var st = W.state.get();
+if (!hasDog(i, st) || dogs[i]) return false;
+var dog = st.dogs[i];
+if (!dog || dog.health === 'DECEASED') return false;
+var a = actorOf(i);
+endActivities(i);
+var wasInside = a.sleepState === 'inside';
+dogs[i] = { phase: 'angry', t: 0, wasInside: wasInside };
+a.action = 'sulk_angry';
+a.actionTimer = 0;
+if (wasInside) a.sleepState = 'inside';
+say(i, 'GRRR!', 1.4);
+if (W.audio && W.audio.play) W.audio.play('growl');
+W.state.addLog((dog.name || 'Dog') + ' got angry and is sulking');
+return true;
+}
+function topTap(nowMs) {
+var now = typeof nowMs === 'number' ? nowMs : Date.now();
+taps.push(now);
+taps = taps.filter(function (t) { return now - t <= TAP_WINDOW_MS; });
+if (taps.length < TAPS_NEEDED) return false;
+taps = [];
+var st = W.state.get();
+return start(selectedIdx(st));
+}
+function moveToward(a, tx, speed, dt) {
+var dx = tx - a.x;
+if (Math.abs(dx) <= 0.5) { a.x = tx; return true; }
+a.dir = dx > 0 ? 1 : -1;
+a.x += Math.sign(dx) * Math.min(Math.abs(dx), speed * dt);
+return false;
+}
+function stepDog(i, dt) {
+var d = dogs[i];
+if (!d) return false;
+var a = actorOf(i), st = W.state.get();
+if (!a || !st.dogs[i] || st.dogs[i].health === 'DECEASED') { dogs[i] = null; return false; }
+d.t += dt;
+W.state.get().idleSec = 0;
+if (d.phase === 'angry') {
+a.action = 'sulk_angry';
+a.tx = a.x;
+if (d.t >= ANGRY_SEC) {
+d.phase = 'toHouse'; d.t = 0;
+a.bubbleTimer = 0;
+}
+return true;
+}
+if (d.phase === 'toHouse') {
+if (a.sleepState === 'inside') { d.phase = 'hiding'; d.t = 0; return true; }
+a.sleepState = 'entering';
+a.action = 'sulk_run';
+a.y = i === 1 ? 60 : 62;
+if (moveToward(a, DOOR_X[i], RUN_SPEED, dt)) {
+a.sleepState = 'inside'; a.x = DOOR_X[i]; a.y = 60; a.dir = 1;
+d.phase = 'hiding'; d.t = 0;
+}
+return true;
+}
+if (d.phase === 'hiding') {
+a.sleepState = 'inside'; a.x = DOOR_X[i]; a.y = 60;
+a.action = 'sulk_hide';
+if (d.t >= HIDE_SEC) {
+d.phase = 'exit'; d.t = 0;
+if (W.state.moodOf(i) === 'SLEEPING') { dogs[i] = null; a.action = 'idle'; return false; }
+a.sleepState = 'out';
+a.action = 'sulk_exit';
+say(i, '...SORRY', 2.2);
+}
+return true;
+}
+if (d.phase === 'exit') {
+a.sleepState = 'out';
+a.action = 'sulk_exit';
+a.y += ((i === 1 ? 60 : 62) - a.y) * Math.min(1, dt * 6);
+moveToward(a, EXIT_X[i], EXIT_SPEED, dt);
+if (d.t >= EXIT_SEC) {
+dogs[i] = null;
+a.action = 'idle'; a.actionTimer = 0; a.tx = a.x;
+return false;
+}
+return true;
+}
+return false;
+}
+function update(dt) {
+stepDog(0, dt);
+if (W.dog2) stepDog(1, dt);
+}
+function pose(i, t) {
+var d = dogs[i];
+if (!d) return null;
+if (d.phase === 'angry') return { name: Math.floor(t * 6) % 2 ? 'back2' : 'back1', front: false, moving: false };
+if (d.phase === 'toHouse') return { name: 'run' + (1 + (Math.floor(t * 14) % 8)), front: false, moving: true };
+if (d.phase === 'exit') {
+var a = actorOf(i);
+if (Math.abs(EXIT_X[i] - a.x) > 0.6) return { name: (Math.floor(t * 4) % 2 ? 'walk1' : 'walk3'), front: false, moving: true };
+return { name: 'sit', front: false, moving: false };
+}
+return null;
+}
+var ANGER = ['.R.R.', 'RRRRR', '.R.R.', 'R.R.R', '.R.R.'];
+function drawMark(real, x, y) {
+real.fillStyle = '#241712';
+for (var r = -1; r <= 5; r++) for (var c = -1; c <= 5; c++) {
+var on = r >= 0 && r < 5 && c >= 0 && c < 5 && ANGER[r].charAt(c) !== '.';
+if (on) continue;
+var near = [[r - 1, c], [r + 1, c], [r, c - 1], [r, c + 1]].some(function (p) { return p[0] >= 0 && p[0] < 5 && p[1] >= 0 && p[1] < 5 && ANGER[p[0]].charAt(p[1]) !== '.'; });
+if (near) real.fillRect(x + c, y + r, 1, 1);
+}
+real.fillStyle = '#F0443E';
+for (var rr = 0; rr < 5; rr++) for (var cc = 0; cc < 5; cc++) if (ANGER[rr].charAt(cc) !== '.') real.fillRect(x + cc, y + rr, 1, 1);
+}
+function draw(L) {
+if (!L || !L.isScaledProxy || !W.sceneV5) return;
+var real = L.real;
+for (var i = 0; i < 2; i++) {
+var d = dogs[i], a = actorOf(i);
+if (!d || !a) continue;
+if (d.phase === 'angry' && a.sleepState !== 'inside') {
+var v = a._v5;
+var cx = v ? v.cx : W.toScene(a.x + 14);
+var top = v && v.box ? v.box.y : W.toScene(a.y) - 4;
+drawMark(real, Math.round(cx + (a.dir < 0 ? 6 : -11)), Math.max(22, Math.round(top - 7)));
+} else if (d.phase === 'hiding' || d.phase === 'toHouse' && a.sleepState === 'inside') {
+var H = W.sceneV5.HOUSE;
+W.sceneV5.drawText(real, '...', H.doorX + 7, H.doorY - 12, '#241712');
+W.sceneV5.drawText(real, '...', H.doorX + 6, H.doorY - 13, '#FFFBF2');
+}
+}
+}
+W.sulk = {
+topTap: topTap, start: start, update: update, pose: pose, draw: draw,
+isActive: isActive, isHiding: isHiding, blocksDog: blocksDog, blocksSelected: blocksSelected,
+phase: function (i) { return dogs[i] ? dogs[i].phase : null; },
+reset: function () { dogs = [null, null]; taps = []; },
+TAP_WINDOW_MS: TAP_WINDOW_MS, HIDE_SEC: HIDE_SEC, ANGRY_SEC: ANGRY_SEC
 };
 })(window.WUFFLET);
 </script>
