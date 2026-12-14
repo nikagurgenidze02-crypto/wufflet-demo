@@ -1699,8 +1699,6 @@ min-width: 0;
         <div class="status-row">
           <span class="status-dot dot-ok" id="statusDot" aria-hidden="true"></span>
           <p class="status-line" id="statusLine" aria-live="polite">Charlie is happy</p>
-          <span class="meals-sep" aria-hidden="true">&middot;</span>
-          <span class="meals-count" id="mealsCount">Meals 0/2</span>
         </div>
       </header>
 
@@ -1811,8 +1809,6 @@ min-width: 0;
               <div class="ph-status-row">
                 <span class="status-dot dot-ok" id="phStatusDot" aria-hidden="true"></span>
                 <span class="ph-status-line" id="phStatusLine">Charlie is happy</span>
-                <span class="meals-sep" aria-hidden="true">&middot;</span>
-                <span class="meals-count" id="phMealsCount">Meals 0/2</span>
               </div>
               <p class="ph-personality-line" id="phPersonalityLine">Personality: affectionate</p>
             </div>
@@ -5877,14 +5873,31 @@ if (!dog || dog.health === 'DECEASED' || dog.health === 'SICK' || dog.health ===
 if (dog.overfedSec > 0 || actor.action === 'tired_flop' || actor.action === 'overfed') return false;
 return true;
 }
+var TRAIL_LO = 6, TRAIL_HI = 66, TRAIL_SPEED = 48, WALKER_LO = 12, WALKER_HI = 56, WALKER_PULL = 30;
+function trailGap() { return (W.dog2 && W.dog2.spacing) ? W.dog2.spacing.MIN_GAP : 26; }
+function hasCompanion(pet) {
+var st = W.state.get();
+if (!st.dogs || st.dogs.length < 2 || !W.dog2) return false;
+var other = actorIdx(pet) === 1 ? W.pet.data : W.dog2.actor;
+return canFollow(st.dogs[1 - actorIdx(pet)], other);
+}
+function walkerBounds(pet) {
+var lo = WALKER_LO, hi = WALKER_HI;
+if (hasCompanion(pet)) {
+if (pet.dir < 0) hi = Math.min(hi, TRAIL_HI - trailGap());
+else lo = Math.max(lo, TRAIL_LO + trailGap());
+}
+return { lo: lo, hi: hi };
+}
 function follow(follower, wkr, dt, baseY) {
 var wk = wkr.walk;
 follower.sleepState = 'out';
 var walkDir = wkr.dir < 0 ? -1 : 1;
 follower.walkAlong = !wk.sniffing;
-var wantX = Math.max(6, Math.min(66, wkr.x + (walkDir > 0 ? -17 : 17)));
-follower.dir = Math.abs(wantX - follower.x) > 1.5 ? (wantX > follower.x ? 1 : -1) : walkDir;
-follower.x += (wantX - follower.x) * Math.min(1, dt * 3);
+var wantX = Math.max(TRAIL_LO, Math.min(TRAIL_HI, wkr.x - walkDir * trailGap()));
+var gapX = wantX - follower.x;
+follower.dir = Math.abs(gapX) > 0.3 ? (gapX > 0 ? 1 : -1) : walkDir;
+follower.x += Math.sign(gapX) * Math.min(Math.abs(gapX), TRAIL_SPEED * dt);
 follower.tx = follower.x;
 follower.y += (baseY - follower.y) * Math.min(1, dt * 4);
 follower.action = 'idle';
@@ -5910,7 +5923,7 @@ if (!pet) return false;
 steerInput = dir < 0 ? -0.9 : 0.9;
 nudgeTimer = 0.85;
 pet.dir = dir < 0 ? -1 : 1;
-pet.x = Math.max(12, Math.min(56, pet.x + (dir < 0 ? -8 : 8)));
+pet.walk.kick = dir < 0 ? -8 : 8;
 pet.walk.steer = steerInput;
 sayFor(pet, dir < 0 ? 'LEFT!' : 'RIGHT!', 1.2);
 return true;
@@ -5949,7 +5962,7 @@ if (W.pet.data) W.pet.data.queuedBall = null;
 steerInput = 0;
 pet.action = 'walk';
 pet.actionTimer = 14.5;
-pet.x = 28; pet.y = idx === 1 ? 60 : 62; pet.dir = 1;
+pet.x = Math.max(WALKER_LO, Math.min(WALKER_HI, pet.x)); pet.y = idx === 1 ? 60 : 62; pet.dir = 1;
 pet.walk = {
 timer: 0, dur: 14.0, scrollX: 0, stopIdx: 0,
 sniffing: false, sniffTimer: 0, steer: 0,
@@ -5995,16 +6008,24 @@ sayFor(pet, 'NICE!', 1.0);
 } else {
 if (Math.abs(steerInput) > 0.01) {
 pet.dir = steerInput < 0 ? -1 : 1;
-pet.x = Math.max(12, Math.min(56, pet.x + steerInput * 22 * dt));
+pet.x += steerInput * 22 * dt;
 wk.scrollX += steerInput * 36 * dt;
 } else {
 pet.dir = 1;
 wk.scrollX += 24 * dt;
 }
+if (wk.kick) {
+var kickStep = Math.sign(wk.kick) * Math.min(Math.abs(wk.kick), 40 * dt);
+pet.x += kickStep; wk.kick -= kickStep;
+}
 if (wk.stopIdx < wk.stops.length && wk.timer >= wk.stops[wk.stopIdx]) {
 triggerSniffNow(pet);
 }
 }
+var bounds = walkerBounds(pet);
+if (pet.x < bounds.lo) pet.x = Math.min(bounds.lo, pet.x + WALKER_PULL * dt);
+else if (pet.x > bounds.hi) pet.x = Math.max(bounds.hi, pet.x - WALKER_PULL * dt);
+pet.x = Math.max(WALKER_LO - 6, Math.min(WALKER_HI + 6, pet.x));
 if (wk.timer >= wk.dur) {
 var rainPen = (w.condition === 'rain' || w.condition === 'storm') ? -5 : 0;
 if (rainPen < 0 && W.care) W.care.addMuddyPaw(dog, 44);
@@ -6641,7 +6662,7 @@ function update(dt, st, w, phase) {
 if (!st || !w) return;
 var wasRain = (lastCond === 'rain' || lastCond === 'storm' || lastCond === 'drizzle');
 var nowClear = (w.condition === 'clear' || w.condition === 'partly');
-if (wasRain && nowClear) postRainSec = 600;
+if (wasRain && nowClear && phase === 'day') postRainSec = 600;
 lastCond = w.condition;
 if (postRainSec > 0) postRainSec = Math.max(0, postRainSec - dt * (st.timeWarp || 1));
 var hol = getActiveHoliday(st);
@@ -6696,7 +6717,7 @@ if (phase < 0.4) { ctx.fillStyle = P.WHITE; ctx.fillRect(cx, cy, 2, 2); }
 }
 function drawHolidayWorld(ctx, st, phase, t) {
 var pal = W.activePal ? W.activePal() : P;
-if (postRainSec > 0) {
+if (postRainSec > 0 && phase === 'day' && (lastCond === 'clear' || lastCond === 'partly')) {
 var cols = [pal.RED, pal.ORANGE, pal.YELLOW, pal.GREEN, pal.CYAN, pal.VIOLET];
 ctx.save(); ctx.globalAlpha = 0.6;
 for (var s = 0; s <= 40; s++) {
@@ -7913,11 +7934,95 @@ S.drawText(real, s.date, 4, 13, CREAM);
 if (w && w.condition !== undefined) {
 var mins = Math.floor(st.simMinutes) % 1440;
 var isDay = mins >= (w.sunriseMin || 0) && mins < (w.sunsetMin || 1440);
-var tx = 4 + K.font.measure57(s.time) + 5;
+var temp = tempString(w.temp), tw = K.font.measure57(temp);
+var px = N5 - 4 - tw, tx = px - 4 - 7;
 drawWxIcon(real, weatherIconName(w.condition, isDay), tx, 4);
-var temp = tempString(w.temp), px = tx + 7 + 4;
 K.font.draw57(real, temp, px + 1, 5, INK, null);
 K.font.draw57(real, temp, px, 4, CREAM, INK);
+}
+real.restore();
+}
+var N5 = 120;
+var IND_ICONS = {
+bowl: ['B.....B', 'BBBBBBB', '.BBBBB.', '..BBB..'],
+food: ['..OOO..', '.OOOOO.', 'OOOOOOO', 'BBBBBBB', '.BBBBB.'],
+ball: ['.CCC.', 'CWWCC', 'CCCCC', '.CCC.'],
+bolt: ['..GG', '.GG.', 'GGGG', '.GG.', 'GG..'],
+heart: ['.P.P.', 'PPPPP', 'PPPPP', '.PPP.', '..P..'],
+drop: ['..S..', '.SSS.', 'SSSSS', 'SSSSS', '.SSS.'],
+cross: ['..R..', '..R..', 'RRRRR', '..R..', '..R..']
+};
+var IND_COLORS = { B: '#E8A35A', O: '#C97B3C', C: '#7FD4F0', W: '#FFFFFF', G: '#9BE07A', P: '#F49AC1', S: '#8CC8F0', R: '#F27D7D' };
+var HEALTH_LEVEL = { FINE: 100, HUNGRY: 60, SICK: 35, WEAK: 30, VERY_WEAK: 15, CRITICAL: 5, DECEASED: 0 };
+var LOW = '#F26D6D';
+function drawTinyIcon(real, name, x, y) {
+var rows = IND_ICONS[name], h = rows.length, wdt = rows[0].length, r, c;
+function filled(rr, cc) { return rr >= 0 && rr < h && cc >= 0 && cc < wdt && rows[rr].charAt(cc) !== '.'; }
+real.fillStyle = INK;
+for (r = -1; r <= h; r++) for (c = -1; c <= wdt; c++) {
+if (!filled(r, c) && (filled(r - 1, c) || filled(r + 1, c) || filled(r, c - 1) || filled(r, c + 1))) real.fillRect(x + c, y + r, 1, 1);
+}
+for (r = 0; r < h; r++) for (c = 0; c < wdt; c++) {
+var ch = rows[r].charAt(c);
+if (ch !== '.') { real.fillStyle = IND_COLORS[ch]; real.fillRect(x + c, y + r, 1, 1); }
+}
+return wdt;
+}
+function selectedIdx(st) {
+var two = !!(st.dogs && st.dogs.length > 1 && K.dog2);
+return two && st.activeDogIdx === 1 ? 1 : 0;
+}
+function mealsString(dog) { return Math.max(0, Math.floor((dog && dog.mealsToday) || 0)) + '/2'; }
+function drawMealsV5(real, st) {
+var dog = (st.dogs && st.dogs[selectedIdx(st)]) || {};
+var txt = mealsString(dog), tw = K.font.measure57(txt);
+var px = N5 - 4 - tw, bx = px - 3 - 7;
+drawTinyIcon(real, 'bowl', bx, 15);
+K.font.draw57(real, txt, px + 1, 14, INK, null);
+K.font.draw57(real, txt, px, 13, dog.overfedSec > 0 || (dog.mealsToday || 0) > 2 ? '#FFD08A' : CREAM, INK);
+}
+function indicators(st) {
+var idx = selectedIdx(st);
+var dog = (st.dogs && st.dogs[idx]) || { needs: st.needs };
+var n = dog.needs || st.needs || {};
+function v(x, d) { return Math.max(0, Math.min(100, typeof x === 'number' ? x : d)); }
+var mood = K.state && K.state.moodOf ? K.state.moodOf(idx) : st.mood;
+var happy = (v(n.fun, 80) + v(n.love, 80)) / 2;
+if (mood === 'SULKING' || mood === 'SAD') happy = Math.min(happy, 25);
+return [
+{ icon: 'food', v: v(n.hunger, 80), c: '#E8A35A' },
+{ icon: 'ball', v: v(n.fun, 80), c: '#7FD4F0' },
+{ icon: 'bolt', v: v(n.energy, 80), c: '#9BE07A' },
+{ icon: 'heart', v: happy, c: '#F49AC1' },
+{ icon: 'drop', v: v(n.hygiene, 80), c: '#8CC8F0' },
+{ icon: 'cross', v: HEALTH_LEVEL[dog.health] !== undefined ? HEALTH_LEVEL[dog.health] : 100, c: '#F27D7D' }
+];
+}
+function drawIndicatorsV5(real, st) {
+var list = indicators(st), two = !!(st.dogs && st.dogs.length > 1 && K.dog2);
+var cell = 15, total = list.length * cell + (two ? 6 : 0);
+var x = Math.round((N5 - total) / 2), y = 114;
+real.save();
+real.globalAlpha = 1;
+real.fillStyle = 'rgba(36, 23, 18, 0.55)';
+real.fillRect(x - 2, y - 2, total + 3, 8);
+if (two) {
+var sel = selectedIdx(st);
+real.fillStyle = INK; real.fillRect(x, y + 1, 4, 4);
+real.fillStyle = sel === 0 ? '#F2E3C8' : '#D9743A';
+real.fillRect(x + 1, y + 2, 2, 2);
+real.fillStyle = CREAM;
+real.fillRect(x + 1 + sel * 2, y, 1, 1);
+x += 6;
+}
+for (var i = 0; i < list.length; i++) {
+var it = list[i];
+drawTinyIcon(real, it.icon, x, y + (it.icon === 'bowl' ? 1 : 0));
+var bx = x + 6, fill = it.v <= 0 ? 0 : Math.max(1, Math.round(it.v / 100 * 8));
+real.fillStyle = INK; real.fillRect(bx - 1, y, 10, 5);
+real.fillStyle = '#4A3A33'; real.fillRect(bx, y + 1, 8, 3);
+if (fill) { real.fillStyle = it.v < 30 ? LOW : it.c; real.fillRect(bx, y + 1, fill, 3); }
+x += cell;
 }
 real.restore();
 }
@@ -7934,6 +8039,8 @@ var focusOn = !!(K.focus && K.focus.isActive && K.focus.isActive(st));
 if (focusOn) { real.fillStyle = 'rgba(5, 7, 13, 0.24)'; real.fillRect(0, 0, 120, 120); }
 drawClockV5(real, st, w);
 if (focusOn) K.focus.drawHudTimer(L, st);
+drawMealsV5(real, st);
+drawIndicatorsV5(real, st);
 if (K.social && K.social.drawOverlay) K.social.drawOverlay(L, simClock || 0);
 var dog = K.state.activeDog ? K.state.activeDog() : { needs: st.needs };
 var d0 = (st.dogs && st.dogs[0]) || dog;
@@ -8078,6 +8185,8 @@ draw: drawHud,
 showClock: showClock,
 clockAlpha: clockAlpha,
 weatherIconName: weatherIconName,
+mealsString: mealsString,
+indicators: indicators,
 tempString: tempString,
 clockStrings: clockStrings,
 present: presentToScreen
@@ -9089,7 +9198,7 @@ W.pet.say('GRRR!', 1.8); W.dog2.say('PULL!', 1.8);
 W.state.addLog('Two-dog play -> Tug of War!');
 } else if (type === 'chase') {
 pair = { type: 'chase', timer: 0, dur: 4.5, done: false };
-p0.x = 10; p0.dir = 1; p1.x = 28; p1.dir = 1;
+p0.dir = 1; p1.dir = 1;
 W.pet.say('CATCH ME!', 2.0); W.dog2.say('ZOOM!', 2.0);
 W.state.addLog('Two-dog play -> Chase Loop!');
 } else if (type === 'groom') {
@@ -9174,6 +9283,21 @@ d0.favCounts.ball = (d0.favCounts.ball || 0) + 1;
 d1.favCounts.ball = (d1.favCounts.ball || 0) + 1;
 }
 }
+var CHASE_SPEED = 60, CHASE_CONTACT = 6;
+function chaseGap() { return (W.dog2 && W.dog2.spacing) ? W.dog2.spacing.MIN_GAP : 26; }
+function chaseLead(t) {
+if (t < 1.8) return { x: 30 + 36 * (t / 1.8), dir: 1 };
+if (t < 2.2) return { x: 66, dir: 1 };
+if (t < 2.6) return { x: 66 - 22 * ((t - 2.2) / 0.4), dir: -1 };
+return { x: 44 - 38 * Math.min(1, (t - 2.6) / 1.9), dir: -1 };
+}
+function chaseTrail(t, lead, p0, p1) {
+var gap = chaseGap();
+if (t < 1.8) return Math.max(4, lead.x - gap);
+if (t < 2.2) return lead.x - CHASE_CONTACT;
+if (t < 2.6 && p0.x > p1.x) return p1.x;
+return Math.min(66, lead.x + gap);
+}
 function update(dt, t, st) {
 if (!st.dogs || st.dogs.length < 2) { if (pair) clear(); return; }
 var p0 = W.pet.data, p1 = W.dog2.actor;
@@ -9213,15 +9337,15 @@ if (pair.winner === 0) { p0.x = Math.max(6, p0.x - 16 * dt); p1.x = Math.min(60,
 else { p1.x = Math.min(64, p1.x + 16 * dt); p0.x = Math.max(8, p0.x - 8 * dt); }
 }
 } else if (pair.type === 'chase') {
-var u = (pair.timer / pair.dur) * 2.0;
-var tri = u < 1 ? u : (2 - u);
-var leadX = 8 + tri * 52;
-var dir = u < 1 ? 1 : -1;
-p0.x = leadX; p0.dir = dir; p0.y = 62 - Math.abs(Math.sin(t * 14)) * 2;
-var trailX = Math.max(4, Math.min(66, leadX - dir * 19));
-var trailGap = trailX - p1.x;
-p1.x += Math.sign(trailGap) * Math.min(Math.abs(trailGap), 60 * dt);
-p1.dir = Math.abs(trailGap) > 1 ? (trailGap > 0 ? 1 : -1) : dir;
+var ch = chaseLead(pair.timer), dir = ch.dir;
+var leadGap = ch.x - p0.x;
+p0.x += Math.sign(leadGap) * Math.min(Math.abs(leadGap), CHASE_SPEED * dt);
+p0.dir = Math.abs(leadGap) > 0.3 ? (leadGap > 0 ? 1 : -1) : dir;
+p0.y = 62 - Math.abs(Math.sin(t * 14)) * 2;
+var trailX = chaseTrail(pair.timer, ch, p0, p1);
+var trailDelta = trailX - p1.x;
+p1.x += Math.sign(trailDelta) * Math.min(Math.abs(trailDelta), CHASE_SPEED * dt);
+p1.dir = Math.abs(trailDelta) > 0.3 ? (trailDelta > 0 ? 1 : -1) : dir;
 p1.y = 60 - Math.abs(Math.sin(t * 14 + 1)) * 2;
 if (Math.random() < dt * 11) W.pet.spawn('dust', p0.x + 12, 82, -dir * 12, -4, 0.42, P.MIST);
 if (pair.timer >= pair.dur - 0.1) finishAndReward(st);
