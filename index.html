@@ -3646,6 +3646,14 @@ window.WUFFLET = window.WUFFLET || {};
         if (Array.isArray(s.diary)) state.diary = s.diary;
         if (Array.isArray(s.alerts)) state.alerts = s.alerts.slice(-24);
         if (s.settings) for (var k in state.settings) if (s.settings[k] !== undefined) state.settings[k] = s.settings[k];
+        // Hotfix 3.2.1: old saves could be stuck tired (naps never refilled energy). Lift once, then rest while away.
+        var restH = Math.max(0, Math.min(48, (Date.now() - (Number(s.savedAt) || Date.now())) / 3600000));
+        for (var di = 0; di < state.dogs.length; di++) {
+          var dn = state.dogs[di].needs;
+          if (!s.energyFix1) dn.energy = Math.max(dn.energy, 70);
+          dn.energy = clamp(dn.energy + 12 * restH, 0, 100);
+        }
+        state.energyFix1 = true;
         var migrated = false;
         if (s.soundMigrated) {
           state.muted = !!s.muted;
@@ -3693,7 +3701,7 @@ window.WUFFLET = window.WUFFLET || {};
         album: state.album, collectibles: state.collectibles,
         unlocks: state.unlocks, diary: state.diary,
         alerts: state.alerts.slice(-24),
-        muted: !!state.muted, soundMigrated: true,
+        muted: !!state.muted, soundMigrated: true, energyFix1: true, savedAt: Date.now(),
         settings: state.settings
       }));
     } catch (e) { /* ignore */ }
@@ -3886,6 +3894,13 @@ window.WUFFLET = window.WUFFLET || {};
     var hours = (dt * state.timeWarp) / 3600;
     var sleeping = (state.mood === 'SLEEPING');
     for (var i = 0; i < state.dogs.length; i++) tickDogHours(state.dogs[i], hours, sleeping);
+    // Visible rest: naps and sleep refill ~1.2 energy per real second (10 -> 35 in about 20 s) on top of sim-hour regen.
+    if (sleeping) {
+      for (var j = 0; j < state.dogs.length; j++) {
+        var en = state.dogs[j].needs;
+        if (state.dogs[j].health !== 'DECEASED') en.energy = clamp(en.energy + 1.2 * dt, 0, 100);
+      }
+    }
 
     evaluateMood();
     saveTimer += dt;
@@ -7985,11 +8000,10 @@ window.WUFFLET = window.WUFFLET || {};
       var qp = W.quirks.resolvePose(actor, t);
       if (qp) return qp;
     }
-    if (actor.action === 'tired_flop') {
-      return { name: (Math.floor(t * 2.6) % 2) ? 'roll2' : 'roll1', front: false, moving: false };
-    }
+    if (actor.action === 'tired_flop') return { name: (Math.floor(t * 2.6) % 2) ? 'roll2' : 'roll1', front: false, moving: false };
     if (dog.overfedSec > 30 || actor.action === 'overfed') {
-      return { name: 'sit', front: false, moving: false, puffed: true };
+      // Overfed: slow belly-up roll, slightly widened (no extra belly rect: it rendered as a white box).
+      return { name: (Math.floor(t * 1.2) % 2) ? 'roll2' : 'roll1', front: false, moving: false, puffed: true };
     }
     if (actor.action === 'wake_greet' && actor.wakeGreet) {
       if (actor.wakeGreet.phase === 'stretch') return { name: 'stretch', front: false, moving: false };
@@ -8045,6 +8059,7 @@ window.WUFFLET = window.WUFFLET || {};
     var cached = bank && bank.canvases && bank.canvases[name];
     var sx = scaleX || 1, sy = scaleY || sx;
     ctx.save();
+    ctx.imageSmoothingEnabled = false;
     if (sx !== 1 || sy !== 1) {
       ctx.translate(ix + 14, iy + 22);
       ctx.scale(sx, sy);
@@ -8061,20 +8076,6 @@ window.WUFFLET = window.WUFFLET || {};
     ctx.restore();
   }
 
-  function drawPuffedBelly(ctx, bank, pal, ix, iy, flipX, t) {
-    var breath = Math.floor(t * 2.2) % 2;
-    var bx = flipX ? (ix + 5) : (ix + 13);
-    var by = iy + 13;
-    var outline = (bank && bank.overrides && bank.overrides.D) || pal.NIGHT;
-    var fill = (bank && bank.overrides && bank.overrides.W) || pal.WHITE;
-    ctx.fillStyle = outline;
-    ctx.fillRect(bx - 1, by + 1, 11 + breath, 6);
-    ctx.fillRect(bx, by, 9 + breath, 8);
-    ctx.fillStyle = fill;
-    ctx.fillRect(bx, by + 1, 9 + breath, 6);
-    ctx.fillRect(bx + 1, by + 2, 7 + breath, 4);
-  }
-
   function drawActor(ctx, actor, dog, dogIdx, t, st, w, phase, isFloat) {
     if (!dog || dog.health === 'DECEASED') return;
     var pal = W.activePal ? W.activePal() : P;
@@ -8084,8 +8085,8 @@ window.WUFFLET = window.WUFFLET || {};
     var stage = W.state.getGrowthStage(dog);
     var scale = (stage === 'puppy') ? 0.85 : 1;
     var isPuffed = !!(pose.puffed || dog.overfedSec > 30);
-    var sx = isPuffed ? scale * 1.25 : scale;
-    var sy = isPuffed ? scale * 1.15 : scale;
+    var sx = scale;
+    var sy = scale;
     var pupBounce = (stage === 'puppy' && pose.moving) ? Math.round(Math.abs(Math.sin(t * 10)) * 2) : 0;
     var ix = Math.round(actor.x);
     var iy = Math.round(actor.y) - pupBounce - (actor.perkTimer > 0 && Math.floor(t * 12) % 2 ? 1 : 0);
@@ -8105,7 +8106,6 @@ window.WUFFLET = window.WUFFLET || {};
     }
 
     drawDogFrame(ctx, bank, pose.name, ix, iy, flipX, sx, sy);
-    if (isPuffed) drawPuffedBelly(ctx, bank, pal, ix, iy, flipX, t);
 
     // Senior grey muzzle overlay
     if (stage === 'senior' && !pose.front && pose.name !== 'sleep' && pose.name !== 'back1' && pose.name !== 'back2') {
