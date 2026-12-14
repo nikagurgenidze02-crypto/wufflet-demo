@@ -6332,6 +6332,154 @@ weather.sunsetMin = s.sunsetMin; weather.lastDayKey = s.lastDayKey || ''; weathe
 })(window.WUFFLET);
 </script>
   <script>
+/* js/weather-live.js */
+window.WUFFLET = window.WUFFLET || {};
+(function (K) {
+var API = 'https://api.open-meteo.com/v1/forecast';
+var HAMBURG = { lat: 53.55, lon: 9.99, source: 'hamburg' };
+var REFRESH_MS = 15 * 60 * 1000;
+var CACHE_KEY = 'wufflet.liveWeather.v1';
+var GEO_TIMEOUT_MS = 8000;
+var live = {
+status: 'idle',      // idle | loading | live | cached | offline
+source: null,        // geo | hamburg
+data: null,          // { temp, code, isDay, sunriseMin, sunsetMin, wind, fetchedAt, lat, lon }
+lastError: null,
+timer: null
+};
+function mapWmo(code) {
+var c = Number(code);
+if (c === 0 || c === 1) return 'clear';
+if (c === 2) return 'partly';
+if (c === 3) return 'overcast';
+if (c === 45 || c === 48) return 'fog';
+if ((c >= 51 && c <= 57)) return 'drizzle';
+if ((c >= 61 && c <= 67) || (c >= 80 && c <= 82)) return 'rain';
+if ((c >= 71 && c <= 77) || c === 85 || c === 86) return 'snow';
+if (c >= 95 && c <= 99) return 'storm';
+return 'overcast';
+}
+function groupOf(cond) {
+if (cond === 'clear') return 'clear';
+if (cond === 'partly' || cond === 'overcast') return 'cloudy';
+if (cond === 'fog') return 'fog';
+if (cond === 'drizzle' || cond === 'rain') return 'rain';
+if (cond === 'snow') return 'snow';
+if (cond === 'storm') return 'thunder';
+return 'cloudy';
+}
+function minutesOfIso(iso) {
+var m = /T(\d{2}):(\d{2})/.exec(String(iso || ''));
+return m ? Number(m[1]) * 60 + Number(m[2]) : null;
+}
+function buildUrl(lat, lon) {
+return API + '?latitude=' + lat.toFixed(4) + '&longitude=' + lon.toFixed(4) +
+'&current=temperature_2m,weather_code,is_day,wind_speed_10m&daily=sunrise,sunset&timezone=auto&forecast_days=1';
+}
+function parseResponse(json, loc, now) {
+var cur = json && json.current, day = json && json.daily;
+if (!cur || typeof cur.temperature_2m !== 'number' || typeof cur.weather_code !== 'number') throw new Error('bad Open-Meteo payload');
+var sunrise = day && day.sunrise ? minutesOfIso(day.sunrise[0]) : null;
+var sunset = day && day.sunset ? minutesOfIso(day.sunset[0]) : null;
+return {
+temp: cur.temperature_2m, code: cur.weather_code, isDay: cur.is_day === 1 || cur.is_day === true,
+wind: typeof cur.wind_speed_10m === 'number' ? cur.wind_speed_10m : 8,
+sunriseMin: sunrise, sunsetMin: sunset, time: cur.time || null,
+lat: loc.lat, lon: loc.lon, source: loc.source, fetchedAt: now
+};
+}
+function storage() { try { return window.localStorage || null; } catch (e) { return null; } }
+function readCache() {
+var s = storage(); if (!s) return null;
+try { var raw = s.getItem(CACHE_KEY); var d = raw ? JSON.parse(raw) : null; return d && typeof d.temp === 'number' ? d : null; }
+catch (e) { live.lastError = 'cache read: ' + e.message; return null; }
+}
+function writeCache(d) {
+var s = storage(); if (!s) return;
+try { s.setItem(CACHE_KEY, JSON.stringify(d)); } catch (e) { live.lastError = 'cache write: ' + e.message; }
+}
+function apply(d) {
+if (!d || !K.weather) return false;
+var w = K.weather.get();
+if (!w.live) return false;
+w.condition = mapWmo(d.code);
+w.temp = d.temp;
+w.wmo = d.code;
+w.wind = d.wind;
+w.isDay = d.isDay;
+if (d.sunriseMin !== null && d.sunriseMin !== undefined) w.sunriseMin = d.sunriseMin;
+if (d.sunsetMin !== null && d.sunsetMin !== undefined) w.sunsetMin = d.sunsetMin;
+w.source = 'open-meteo';
+w.status = 'Live weather (' + d.source + ')';
+return true;
+}
+function locate(done) {
+var geo = null;
+try { geo = window.navigator && window.navigator.geolocation; } catch (e) { geo = null; }
+if (!geo || typeof geo.getCurrentPosition !== 'function') { done(HAMBURG); return; }
+var settled = false;
+function finish(loc) { if (!settled) { settled = true; done(loc); } }
+try {
+geo.getCurrentPosition(function (pos) {
+var c = pos && pos.coords;
+if (c && typeof c.latitude === 'number' && typeof c.longitude === 'number') finish({ lat: c.latitude, lon: c.longitude, source: 'geo' });
+else finish(HAMBURG);
+}, function () { finish(HAMBURG); }, { timeout: GEO_TIMEOUT_MS, maximumAge: REFRESH_MS });
+} catch (e) { finish(HAMBURG); }
+setTimeout(function () { finish(HAMBURG); }, GEO_TIMEOUT_MS + 1000);
+}
+function fetchAt(loc, now) {
+if (typeof window.fetch !== 'function') return Promise.reject(new Error('fetch unavailable'));
+return window.fetch(buildUrl(loc.lat, loc.lon)).then(function (res) {
+if (!res.ok) throw new Error('Open-Meteo HTTP ' + res.status);
+return res.json();
+}).then(function (json) { return parseResponse(json, loc, now); });
+}
+function refresh() {
+live.status = live.data ? live.status : 'loading';
+return new Promise(function (resolve) { locate(resolve); }).then(function (loc) {
+live.source = loc.source;
+return fetchAt(loc, Date.now());
+}).then(function (d) {
+live.data = d; live.status = 'live'; live.lastError = null;
+writeCache(d);
+apply(d);
+return d;
+}).catch(function (e) {
+live.lastError = e && e.message ? e.message : String(e);
+var cached = live.data || readCache();
+if (cached) { live.data = cached; live.status = 'cached'; apply(cached); }
+else {
+live.status = 'offline';
+var w = K.weather && K.weather.get();
+if (w && w.live) w.source = 'cycle';
+}
+return null;
+});
+}
+function start() {
+if (live.timer) return;
+var cached = readCache();
+if (cached) { live.data = cached; live.status = 'cached'; live.source = cached.source || null; apply(cached); }
+refresh();
+live.timer = setInterval(refresh, REFRESH_MS);
+}
+if (K.weather && K.weather.syncBySimDay) {
+var baseSync = K.weather.syncBySimDay;
+K.weather.syncBySimDay = function (simNow) {
+baseSync(simNow);
+if (live.data) apply(live.data);
+};
+}
+K.weatherLive = {
+start: start, refresh: refresh, mapWmo: mapWmo, groupOf: groupOf, buildUrl: buildUrl,
+parseResponse: parseResponse, apply: apply, minutesOfIso: minutesOfIso,
+info: function () { return { status: live.status, source: live.source, data: live.data, lastError: live.lastError }; },
+HAMBURG: HAMBURG, REFRESH_MS: REFRESH_MS, CACHE_KEY: CACHE_KEY
+};
+})(window.WUFFLET);
+</script>
+  <script>
 /* js/seasons.js */
 window.WUFFLET = window.WUFFLET || {};
 (function (W) {
@@ -7634,28 +7782,64 @@ if (cond === 'snow') return icons.snow;
 if (cond === 'storm') return icons.storm;
 return icons.overcast;
 }
-var CLOCK_SHOW_MS = 4000, CLOCK_FADE_MS = 800, CLOCK_IN_MS = 150;
-var clockShownAt = -1e12, clockUntil = 0;
-function nowMs(now) { return typeof now === 'number' ? now : Date.now(); }
-function showClock(now) { var n = nowMs(now); if (clockAlpha(n) <= 0) clockShownAt = n; clockUntil = n + CLOCK_SHOW_MS; }
-function clockAlpha(now) {
-var n = nowMs(now), left = clockUntil - n;
-if (left <= 0) return 0;
-return Math.max(0, Math.min(1, (n - clockShownAt) / CLOCK_IN_MS, left / CLOCK_FADE_MS));
-}
+function showClock() {}
+function clockAlpha() { return 1; }
 function clockStrings(st) {
 var mins = Math.floor(st.simMinutes) % 1440;
 if (mins < 0) mins += 1440;
 var d = new Date(st.simNow || Date.now());
 return { time: pad2(Math.floor(mins / 60)) + ':' + pad2(mins % 60), date: DAYS[d.getDay()] + ' ' + pad2(d.getDate()) };
 }
-function drawClockV5(real, st, alpha) {
+var INK = '#241712', CREAM = '#FFFBF2';
+var WX_ICONS = {
+sun: ['...Y...', 'Y.....Y', '..YYY..', '.YYYYY.', '..YYY..', 'Y.....Y', '...Y...'],
+moon: ['...MMM.', '..MMM..', '.MMM...', '.MMM...', '.MMM...', '..MMM..', '...MMM.'],
+cloud: ['..CCC..', '.CCCCC.', 'CCCCCCC', 'CCCCCCC', '.CCCCC.', '.......', '.......'],
+fog: ['.......', 'FFFFFF.', '.FFFFFF', 'FFFFFF.', '.FFFFFF', 'FFFFFF.', '.......'],
+rain: ['..CCC..', '.CCCCC.', 'CCCCCCC', '.CCCCC.', '.B..B..', 'B..B..B', '.B..B..'],
+snow: ['..CCC..', '.CCCCC.', 'CCCCCCC', '.CCCCC.', '..S.S..', '.S...S.', '..S.S..'],
+thunder: ['..CCC..', '.CCCCC.', 'CCCCCCC', '.CCCCC.', '...YY..', '..YY...', '..Y....']
+};
+var WX_COLORS = { Y: '#FFE57A', M: '#F5E9C4', C: '#F4F7FA', F: '#E3E8EE', B: '#8CC8F0', S: '#FFFFFF' };
+function weatherIconName(cond, isDay) {
+if (cond === 'clear') return isDay ? 'sun' : 'moon';
+if (cond === 'fog') return 'fog';
+if (cond === 'drizzle' || cond === 'rain') return 'rain';
+if (cond === 'snow') return 'snow';
+if (cond === 'storm') return 'thunder';
+return 'cloud';
+}
+function tempString(temp) { return Math.round(Number(temp) || 0) + '\u00B0'; }
+function drawWxIcon(real, name, x, y) {
+var rows = WX_ICONS[name] || WX_ICONS.cloud, r, c, on;
+function filled(rr, cc) { return rr >= 0 && rr < 7 && cc >= 0 && cc < 7 && rows[rr].charAt(cc) !== '.'; }
+real.fillStyle = INK;
+for (r = -1; r <= 7; r++) for (c = -1; c <= 7; c++) {
+on = filled(r, c);
+if (!on && (filled(r - 1, c) || filled(r + 1, c) || filled(r, c - 1) || filled(r, c + 1))) real.fillRect(x + c, y + r, 1, 1);
+}
+for (r = 0; r < 7; r++) for (c = 0; c < 7; c++) {
+var ch = rows[r].charAt(c);
+if (ch !== '.') { real.fillStyle = WX_COLORS[ch]; real.fillRect(x + c, y + r, 1, 1); }
+}
+}
+function drawClockV5(real, st, w) {
 var s = clockStrings(st);
+var S = K.sceneV5;
 real.save();
-real.globalAlpha = alpha;
-K.font.draw57(real, s.time, 4, 4, '#FFFBF2', '#241712');
-K.sceneV5.drawText(real, s.date, 5, 14, '#241712');
-K.sceneV5.drawText(real, s.date, 4, 13, '#FFFBF2');
+real.globalAlpha = 1;
+K.font.draw57(real, s.time, 4, 4, CREAM, INK);
+S.drawText(real, s.date, 5, 14, INK);
+S.drawText(real, s.date, 4, 13, CREAM);
+if (w && w.condition !== undefined) {
+var mins = Math.floor(st.simMinutes) % 1440;
+var isDay = mins >= (w.sunriseMin || 0) && mins < (w.sunsetMin || 1440);
+var tx = 4 + K.font.measure57(s.time) + 5;
+drawWxIcon(real, weatherIconName(w.condition, isDay), tx, 4);
+var temp = tempString(w.temp), px = tx + 7 + 4;
+K.font.draw57(real, temp, px + 1, 5, INK, null);
+K.font.draw57(real, temp, px, 4, CREAM, INK);
+}
 real.restore();
 }
 function bubbleAnchor(actor) {
@@ -7669,8 +7853,7 @@ if (K.health && K.health.rainbow && K.health.rainbow.active) K.health.drawRainbo
 if (K.lifecycle && K.lifecycle.drawOverlay) K.lifecycle.drawOverlay(L, simClock || 0);
 var focusOn = !!(K.focus && K.focus.isActive && K.focus.isActive(st));
 if (focusOn) { real.fillStyle = 'rgba(5, 7, 13, 0.24)'; real.fillRect(0, 0, 120, 120); }
-var ca = clockAlpha();
-if (ca > 0) drawClockV5(real, st, ca);
+drawClockV5(real, st, w);
 if (focusOn) K.focus.drawHudTimer(L, st);
 if (K.social && K.social.drawOverlay) K.social.drawOverlay(L, simClock || 0);
 var dog = K.state.activeDog ? K.state.activeDog() : { needs: st.needs };
@@ -7815,8 +7998,9 @@ K.hud = {
 draw: drawHud,
 showClock: showClock,
 clockAlpha: clockAlpha,
+weatherIconName: weatherIconName,
+tempString: tempString,
 clockStrings: clockStrings,
-CLOCK_SHOW_MS: CLOCK_SHOW_MS,
 present: presentToScreen
 };
 })(window.WUFFLET);
@@ -14820,6 +15004,7 @@ if (qTab && K.phone) K.phone.setTab(qTab);
 if (!demo && tourParam !== '1' && !qQuirk && !qPair) {
 if (K.weather && K.weather.syncBySimDay) K.weather.syncBySimDay(K.state.get().simNow);
 }
+if (K.weatherLive && !demo) K.weatherLive.start();
 renderFrame(STEP);
 var led = document.getElementById('powerLed'), halo = document.getElementById('deskHalo');
 setTimeout(function () {
