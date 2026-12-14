@@ -87,7 +87,7 @@ button, input, select {
   min-height: 100dvh;
   max-width: 440px;
   margin: 0 auto;
-  padding: max(18px, env(safe-area-inset-top)) 16px max(24px, env(safe-area-inset-bottom));
+  padding: max(14px, env(safe-area-inset-top)) 16px max(20px, env(safe-area-inset-bottom));
   display: flex;
   flex-direction: column;
   align-items: stretch;
@@ -99,18 +99,43 @@ button, input, select {
   display: flex;
   flex-direction: column;
   align-items: center;
-  gap: 20px;
+  gap: 16px;
 }
 
-/* Top bar: dog name + single status line with tiny dot */
+/* Top bar: dog name + single status line with tiny dot + subtle speaker toggle */
 .top-bar {
+  position: relative;
   width: 100%;
   display: flex;
   flex-direction: column;
   align-items: center;
   gap: 4px;
   text-align: center;
+  padding: 0 42px;
 }
+.sound-toggle-btn {
+  position: absolute;
+  right: 0;
+  top: 50%;
+  transform: translateY(-50%);
+  appearance: none;
+  border: none;
+  width: 38px;
+  height: 38px;
+  border-radius: 12px;
+  background: var(--surface);
+  color: var(--ink);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  cursor: pointer;
+  touch-action: manipulation;
+  -webkit-tap-highlight-color: transparent;
+  transition: background 140ms ease, color 140ms ease;
+}
+.sound-toggle-btn.is-muted { color: var(--muted); }
+.sound-toggle-btn:active { background: var(--surface-hi); }
+.sound-toggle-btn svg[hidden] { display: none; }
 .dog-name {
   margin: 0;
   font-size: var(--fs-body);
@@ -122,7 +147,8 @@ button, input, select {
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  gap: 8px;
+  flex-wrap: wrap;
+  gap: 6px;
   min-height: 20px;
 }
 .status-dot {
@@ -138,6 +164,18 @@ button, input, select {
   margin: 0;
   font-size: var(--fs-sm);
   color: var(--muted);
+}
+.meals-sep {
+  font-size: 12px;
+  color: var(--muted);
+  opacity: 0.55;
+}
+.meals-count {
+  font-size: 12px;
+  color: var(--muted);
+  opacity: 0.85;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
 }
 
 /* Hero cube container */
@@ -247,12 +285,12 @@ button, input, select {
 .motion-inline[hidden] { display: none; }
 .inline-accent-btn {
   appearance: none;
-  border: none;
+  border: 1px solid rgba(237, 232, 225, 0.16);
   border-radius: 10px;
   padding: 8px 14px;
   min-height: 38px;
-  background: var(--accent);
-  color: var(--accent-ink);
+  background: var(--surface-hi);
+  color: var(--ink);
   font-size: var(--fs-sm);
   font-weight: 600;
   cursor: pointer;
@@ -293,18 +331,18 @@ button, input, select {
 }
 .side-pick-btn:active { background: var(--accent); color: var(--accent-ink); }
 
-/* 4 primary action buttons in one row, 52px+ tap targets */
+/* 2x3 primary action grid (Feed, Play, Pet / Walk, Greet, More), 48px+ tap targets */
 .action-bar {
   width: 100%;
   display: grid;
-  grid-template-columns: repeat(4, minmax(0, 1fr));
+  grid-template-columns: repeat(3, minmax(0, 1fr));
   gap: 10px;
 }
 .act-btn {
   appearance: none;
   border: none;
-  min-height: 54px;
-  padding: 12px 4px;
+  min-height: 48px;
+  padding: 11px 6px;
   border-radius: 14px;
   background: var(--surface);
   color: var(--ink);
@@ -1414,9 +1452,15 @@ button, input, select {
     <section class="stage-col hw-c" id="stageCol" aria-label="Wufflet desk pet">
       <header class="top-bar">
         <h1 class="dog-name" id="topDogName">Charlie</h1>
+        <button type="button" class="sound-toggle-btn" id="btnSoundTop" aria-label="Sound on" aria-pressed="true" title="Toggle sound">
+          <svg class="ico-sound-on" viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polygon points="11 5 6 9 2 9 2 15 6 15 11 19 11 5"/><path d="M15.54 8.46a5 5 0 0 1 0 7.07"/><path d="M19.07 4.93a10 10 0 0 1 0 14.14"/></svg>
+          <svg class="ico-sound-off" viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" hidden><polygon points="11 5 6 9 2 9 2 15 6 15 11 19 11 5"/><line x1="23" y1="9" x2="17" y2="15"/><line x1="17" y1="9" x2="23" y2="15"/></svg>
+        </button>
         <div class="status-row">
           <span class="status-dot dot-ok" id="statusDot" aria-hidden="true"></span>
           <p class="status-line" id="statusLine" aria-live="polite">Charlie is happy</p>
+          <span class="meals-sep" aria-hidden="true">&middot;</span>
+          <span class="meals-count" id="mealsCount">Meals 0/2</span>
         </div>
       </header>
 
@@ -1496,10 +1540,17 @@ button, input, select {
         <button type="button" class="side-pick-btn" data-pick-ball="1">Throw right</button>
       </div>
 
+      <div class="play-side-picker" id="walkSteerBar" hidden role="group" aria-label="Steer walk">
+        <button type="button" class="side-pick-btn" data-steer="-1">Tilt left</button>
+        <button type="button" class="side-pick-btn" data-steer="1">Tilt right</button>
+      </div>
+
       <nav class="action-bar" aria-label="Primary actions">
         <button type="button" class="act-btn act-primary" id="btnPrimaryFeed">Feed</button>
         <button type="button" class="act-btn" id="btnPrimaryPlay">Play</button>
         <button type="button" class="act-btn" id="btnPrimaryPet">Pet</button>
+        <button type="button" class="act-btn" id="btnPrimaryWalk">Walk</button>
+        <button type="button" class="act-btn" id="btnPrimaryGreet">Greet</button>
         <button type="button" class="act-btn" id="btnPrimaryMore" aria-haspopup="dialog" aria-controls="moreSheet">More</button>
       </nav>
     </section>
@@ -1515,6 +1566,8 @@ button, input, select {
               <div class="ph-status-row">
                 <span class="status-dot dot-ok" id="phStatusDot" aria-hidden="true"></span>
                 <span class="ph-status-line" id="phStatusLine">Charlie is happy</span>
+                <span class="meals-sep" aria-hidden="true">&middot;</span>
+                <span class="meals-count" id="phMealsCount">Meals 0/2</span>
               </div>
             </div>
             <button type="button" class="ph-close-btn" id="btnPhoneClose">Cube</button>
@@ -1798,14 +1851,15 @@ button, input, select {
         </details>
 
         <details class="sheet-acc" id="accSettings">
-          <summary><span>Settings</span><span class="acc-val" id="settingsSummary">Sound muted</span></summary>
+          <summary><span>Settings</span><span class="acc-val" id="settingsSummary">Sound on</span></summary>
           <div class="acc-body">
             <label class="toggle-row"><span>Vacation mode (0.25x decay)</span><input type="checkbox" id="chkVacationMode"></label>
             <label class="toggle-row"><span>Gentle mode (no death)</span><input type="checkbox" id="chkGentleMode"></label>
             <div class="field-row">
               <span>Sound</span>
-              <button type="button" class="sheet-btn" id="btnMute" aria-pressed="true">Muted</button>
+              <button type="button" class="sheet-btn" id="btnMute" aria-pressed="true">Sound on</button>
             </div>
+            <p class="sheet-note">On iPhone the silent switch mutes web audio. Turn silent mode off or raise the volume.</p>
             <div class="form-pair">
               <label class="form-field"><span>Sleep time</span><input type="time" id="inpSleepSet" value="23:00"></label>
               <label class="form-field"><span>Wake time</span><input type="time" id="inpWakeSet" value="07:30"></label>
@@ -2035,6 +2089,7 @@ window.WUFFLET = window.WUFFLET || {};
     '!': ['1','1','1','0','1'],
     '?': ['110','001','010','000','010'],
     '.': ['0','0','0','0','1'],
+    '…': ['00000','00000','00000','00000','10101'],
     ',': ['0','0','0','1','1'],
     ':': ['0','1','0','1','0'],
     '-': ['00','00','11','00','00'],
@@ -3454,19 +3509,29 @@ window.WUFFLET = window.WUFFLET || {};
 
   function clamp(v, lo, hi) { return Math.max(lo, Math.min(hi, v)); }
 
+  function pad2(n) { return (n < 10 ? '0' : '') + Math.floor(n); }
+  function dayKey(ms) {
+    var d = new Date(ms || Date.now());
+    return d.getFullYear() + '-' + pad2(d.getMonth() + 1) + '-' + pad2(d.getDate());
+  }
+
   function makeDog(opts) {
     opts = opts || {};
     var hist = [];
     for (var i = 0; i < 24; i++) hist.push(0);
+    var nowMs = opts.adoptedAt || Date.now();
     return {
       id: opts.id || ('dog-' + Date.now()),
       name: opts.name || 'Charlie',
       breed: opts.breed || 'charlie',
       coat: opts.coat || 'classic',
-      adoptedAt: opts.adoptedAt || Date.now(),
+      adoptedAt: nowMs,
       ageDays: (opts.ageDays !== undefined) ? opts.ageDays : 20,
       needs: { hunger: 80, fun: 80, energy: 80, love: 80, hygiene: 80 },
       hoursSinceMeal: 0,
+      mealsToday: 0,
+      mealDay: opts.mealDay || dayKey(nowMs),
+      overfedSec: 0,
       health: 'FINE',
       isSick: false,
       cureTimer: 0,
@@ -3503,8 +3568,8 @@ window.WUFFLET = window.WUFFLET || {};
       memorials: [], album: [], collectibles: [], unlocks: [], diary: [], alerts: [],
       present: true, liveClock: true, simNow: nowMs,
       simMinutes: d.getHours() * 60 + d.getMinutes() + d.getSeconds() / 60,
-      timeWarp: 1, autoNap: false, wakeOverrideSec: 0, zoomiesTimer: 0, hudBarTimer: 4,
-      muted: true, tiltTimes: [], log: [],
+      timeWarp: 1, autoNap: false, idleNap: false, idleSec: 0, wakeOverrideSec: 0, zoomiesTimer: 0, hudBarTimer: 4,
+      muted: false, soundMigrated: true, tiltTimes: [], log: [],
       settings: {
         petName: 'Charlie', greetingStyle: 'moin',
         sleepTime: '23:00', wakeTime: '07:30', lat: 53.5511, lon: 9.9937
@@ -3525,6 +3590,9 @@ window.WUFFLET = window.WUFFLET || {};
       }
     }
     if (!isNaN(Number(src.hoursSinceMeal))) d.hoursSinceMeal = Math.max(0, Number(src.hoursSinceMeal));
+    if (!isNaN(Number(src.mealsToday))) d.mealsToday = Math.max(0, Math.floor(Number(src.mealsToday)));
+    if (src.mealDay) d.mealDay = String(src.mealDay);
+    if (!isNaN(Number(src.overfedSec))) d.overfedSec = Math.max(0, Number(src.overfedSec));
     if (src.health) d.health = src.health;
     d.isSick = !!src.isSick;
     if (!isNaN(Number(src.cureTimer))) d.cureTimer = Math.max(0, Number(src.cureTimer));
@@ -3578,7 +3646,16 @@ window.WUFFLET = window.WUFFLET || {};
         if (Array.isArray(s.diary)) state.diary = s.diary;
         if (Array.isArray(s.alerts)) state.alerts = s.alerts.slice(-24);
         if (s.settings) for (var k in state.settings) if (s.settings[k] !== undefined) state.settings[k] = s.settings[k];
-        return false;
+        var migrated = false;
+        if (s.soundMigrated) {
+          state.muted = !!s.muted;
+          state.soundMigrated = true;
+        } else {
+          state.muted = false;
+          state.soundMigrated = true;
+          migrated = true;
+        }
+        return migrated;
       }
       var v1Raw = window.localStorage.getItem(KEY_V1);
       if (!v1Raw) return false;
@@ -3615,7 +3692,9 @@ window.WUFFLET = window.WUFFLET || {};
         memorials: state.memorials,
         album: state.album, collectibles: state.collectibles,
         unlocks: state.unlocks, diary: state.diary,
-        alerts: state.alerts.slice(-24), settings: state.settings
+        alerts: state.alerts.slice(-24),
+        muted: !!state.muted, soundMigrated: true,
+        settings: state.settings
       }));
     } catch (e) { /* ignore */ }
   }
@@ -3641,6 +3720,17 @@ window.WUFFLET = window.WUFFLET || {};
   function simDayKey(ms) {
     var d = new Date(ms || Date.now());
     return d.getFullYear() + '-' + pad2(d.getMonth() + 1) + '-' + pad2(d.getDate());
+  }
+
+  // Meal counts reset per dog at sim midnight (YYYY-MM-DD boundary of simNow).
+  function syncMealDay(dog) {
+    if (!dog) return;
+    var today = simDayKey(state.simNow);
+    if (!dog.mealDay) dog.mealDay = today;
+    else if (dog.mealDay !== today) {
+      dog.mealDay = today;
+      dog.mealsToday = 0;
+    }
   }
 
   function parseHHMM(str, fallback) {
@@ -3722,16 +3812,20 @@ window.WUFFLET = window.WUFFLET || {};
 
   function evaluateMood() {
     var dog = activeDog();
+    syncMealDay(dog);
     var n = dog.needs;
     if (dog.health === 'DECEASED') { state.mood = 'DECEASED'; return state.mood; }
     if (dog.health === 'CRITICAL') { state.mood = 'CRITICAL'; return state.mood; }
     if (dog.health === 'SICK') { state.mood = 'SICK'; return state.mood; }
+    if (dog.overfedSec > 30) { state.mood = 'OVERFED'; return state.mood; }
+    if (dog.overfedSec > 0) { state.mood = 'SLEEPING'; return state.mood; }
 
     var inWindow = isInSleepWindow(state.simMinutes);
     if (n.energy < 10) state.autoNap = true;
     if (state.autoNap && n.energy >= 35) state.autoNap = false;
 
-    if ((inWindow || state.autoNap) && state.wakeOverrideSec <= 0) { state.mood = 'SLEEPING'; return state.mood; }
+    var nightOrAuto = (inWindow || state.autoNap) && state.wakeOverrideSec <= 0;
+    if (nightOrAuto || state.idleNap) { state.mood = 'SLEEPING'; return state.mood; }
     if (state.zoomiesTimer > 0) { state.mood = 'ZOOMIES'; return state.mood; }
     if (dog.health === 'VERY_WEAK' || dog.health === 'WEAK') { state.mood = dog.health; return state.mood; }
     if (dog.health === 'HUNGRY') { state.mood = 'HUNGRY'; return state.mood; }
@@ -3749,6 +3843,8 @@ window.WUFFLET = window.WUFFLET || {};
 
   function tickDogHours(dog, hours, inSleep) {
     if (dog.health === 'DECEASED') return;
+    syncMealDay(dog);
+    if (dog.overfedSec > 0) dog.overfedSec = Math.max(0, dog.overfedSec - hours * 3600);
     var vac = state.vacationMode ? 0.25 : 1.0;
     var n = dog.needs;
     dog.ageDays += hours / 24;
@@ -3863,7 +3959,7 @@ window.WUFFLET = window.WUFFLET || {};
     getHappiness: getHappiness, getGrowthStage: getGrowthStage,
     addLog: addLog, getGreetingText: getGreetingText, markDailyGreet: markDailyGreet,
     isInSleepWindow: isInSleepWindow, formatSimTime: formatSimTime,
-    simDayKey: simDayKey, setSimTimeOfDay: setSimTimeOfDay, syncMinutesFromNow: syncMinutesFromNow,
+    simDayKey: simDayKey, syncMealDay: syncMealDay, setSimTimeOfDay: setSimTimeOfDay, syncMinutesFromNow: syncMinutesFromNow,
     save: save, setSavePaused: function (f) { savePaused = !!f; },
     snapshot: snapshot, restore: restore, reset: resetAll
   };
@@ -4536,14 +4632,32 @@ window.WUFFLET = window.WUFFLET || {};
   var P = W.PAL;
   var COLLECTIBLES = ['Pinecone', 'Shiny Cap', 'Golden Ball', 'Rubber Duck', 'Sea Glass', 'Tiny Crown', 'Acorn'];
   var steerInput = 0;
+  var nudgeTimer = 0;
 
   function setSteer(val) {
     var n = Number(val);
     if (isNaN(n)) n = 0;
+    var prev = steerInput;
     steerInput = Math.max(-1, Math.min(1, n));
+    nudgeTimer = 0;
     if (W.pet && W.pet.data && W.pet.data.walk) {
       W.pet.data.walk.steer = steerInput;
+      if (Math.abs(steerInput) >= 0.25 && (Math.sign(steerInput) !== Math.sign(prev) || Math.abs(prev) < 0.25)) {
+        W.pet.say(steerInput < 0 ? 'LEFT!' : 'RIGHT!', 1.2);
+      }
     }
+  }
+
+  function nudgeSteer(dir) {
+    var pet = W.pet && W.pet.data;
+    if (!pet || pet.action !== 'walk' || !pet.walk) return false;
+    steerInput = dir < 0 ? -0.9 : 0.9;
+    nudgeTimer = 0.85;
+    pet.dir = dir < 0 ? -1 : 1;
+    pet.x = Math.max(12, Math.min(56, pet.x + (dir < 0 ? -8 : 8)));
+    pet.walk.steer = steerInput;
+    W.pet.say(dir < 0 ? 'LEFT!' : 'RIGHT!', 1.2);
+    return true;
   }
 
   function triggerSniffNow(pet) {
@@ -4557,6 +4671,11 @@ window.WUFFLET = window.WUFFLET || {};
   function startWalk() {
     var st = W.state.get(), dog = W.state.activeDog(), pet = W.pet.data;
     if (dog.health === 'DECEASED') return;
+    if (dog.overfedSec > 0) {
+      W.pet.say('Too full…', 2.4);
+      if (W.audio) W.audio.play('sleep');
+      return;
+    }
     if (dog.health === 'SICK' || dog.health === 'CRITICAL') {
       W.pet.say('TOO SICK', 2.0);
       return;
@@ -4586,6 +4705,10 @@ window.WUFFLET = window.WUFFLET || {};
     if (!wk) return;
     var dog = W.state.activeDog();
     wk.timer += dt;
+    if (nudgeTimer > 0) {
+      nudgeTimer = Math.max(0, nudgeTimer - dt);
+      if (nudgeTimer === 0) steerInput = 0;
+    }
     wk.steer = steerInput;
     if (wk.sniffing) {
       wk.sniffTimer += dt;
@@ -4656,6 +4779,8 @@ window.WUFFLET = window.WUFFLET || {};
     update: updateWalk,
     drawBackdrop: drawWalkBackdrop,
     setSteer: setSteer,
+    nudgeSteer: nudgeSteer,
+    isActive: function () { return !!(W.pet && W.pet.data && W.pet.data.action === 'walk' && W.pet.data.walk); },
     getSteer: function () { return steerInput; }
   };
 })(window.WUFFLET);
@@ -4713,6 +4838,7 @@ window.WUFFLET = window.WUFFLET || {};
   function startBath() {
     var st = W.state.get(), dog = W.state.activeDog(), pet = W.pet.data;
     if (dog.health === 'DECEASED') return;
+    if (dog.overfedSec > 0) { W.pet.say('Too full…', 2.4); return; }
     if (pet.action === 'bath' && pet.bath && pet.bath.phase === 'bubbles') {
       shakeOffBath();
       return;
@@ -4784,6 +4910,7 @@ window.WUFFLET = window.WUFFLET || {};
   function brushNow() {
     var st = W.state.get(), dog = W.state.activeDog(), pet = W.pet.data;
     if (dog.health === 'DECEASED') return;
+    if (dog.overfedSec > 0) { W.pet.say('Too full…', 2.4); return; }
     if (st.mood === 'SLEEPING') st.wakeOverrideSec = Math.max(st.wakeOverrideSec, 180);
     W.pet.clearActiveSeq();
     W.state.applyDelta({ hygiene: 15, love: 15 });
@@ -4825,7 +4952,7 @@ window.WUFFLET = window.WUFFLET || {};
       m.timer += dt;
       if (m.phase === 'drop') {
         m.y = Math.min(m.ty, m.y + 85 * dt);
-        if (m.y >= m.ty) { m.phase = 'eat'; m.timer = 0; }
+        if (m.y >= m.ty) { m.phase = 'eat'; m.timer = 0; if (W.audio) W.audio.play('crunch'); }
       } else if (m.phase === 'eat') {
         if (!m.applied && m.timer >= 0.45) {
           m.applied = true;
@@ -5099,7 +5226,7 @@ window.WUFFLET = window.WUFFLET || {};
       pet.dir = 1;
       pet.perkTimer = 1.6;
       W.pet.say('WOOF!!', 2.8);
-      if (W.audio) W.audio.play('greet');
+      if (W.audio) W.audio.play('bark');
     }
   }
 
@@ -5291,7 +5418,7 @@ window.WUFFLET = window.WUFFLET || {};
     var st = W.state.get();
     var dog = W.state.activeDog();
     var pet = W.pet.data;
-    if (dog.health === 'DECEASED') return;
+    if (dog.health === 'DECEASED' || dog.overfedSec > 0) return;
     if (!force && (dog.health !== 'FINE' && dog.health !== 'HUNGRY')) return;
     if (force && st.mood === 'SLEEPING') { st.wakeOverrideSec = Math.max(st.wakeOverrideSec, 180); pet.sleepState = 'out'; }
 
@@ -5302,20 +5429,21 @@ window.WUFFLET = window.WUFFLET || {};
     pet.actionTimer = def.dur;
     pet.quirk = { id: def.id, timer: 0, dur: def.dur, applied: false, startX: pet.x, emote: null, prop: null };
 
-    if (def.id === 'tail_chase') { pet.quirk.emote = 'bang'; W.pet.say('ZOOM!', 1.8); }
-    else if (def.id === 'butterfly_bark') { pet.x = 28; pet.dir = 1; pet.quirk.prop = { type: 'butterfly', x: 64, y: 50 }; W.pet.say('YAP!', 2.4); if (W.care) W.care.recordEvent('butterfly'); }
-    else if (def.id === 'bird_bark') { pet.x = 38; pet.dir = 1; pet.quirk.prop = { type: 'bird', x: 74, y: 58 }; W.pet.say('WOOF!', 2.4); }
+    if (def.id === 'tail_chase') { pet.quirk.emote = 'bang'; W.pet.say('ZOOM!', 1.8); if (W.audio) W.audio.play('yap'); }
+    else if (def.id === 'butterfly_bark') { pet.x = 28; pet.dir = 1; pet.quirk.prop = { type: 'butterfly', x: 64, y: 50 }; W.pet.say('YAP!', 2.4); if (W.care) W.care.recordEvent('butterfly'); if (W.audio) W.audio.play('yap'); }
+    else if (def.id === 'bird_bark') { pet.x = 38; pet.dir = 1; pet.quirk.prop = { type: 'bird', x: 74, y: 58 }; W.pet.say('WOOF!', 2.4); if (W.audio) W.audio.play('bark'); }
     else if (def.id === 'steal_ball') { pet.droppedBall = null; pet.ball = { sx: pet.x, ex: pet.x, x: pet.x, y: 74, t: 1, dur: 0.1, inMouth: true }; pet.tx = 16; pet.dir = -1; W.pet.say('MINE!', 3.6); }
-    else if (def.id === 'sneeze' || def.id === 'ear_scratch') { pet.x = Math.max(24, Math.min(54, pet.x)); pet.dir = 1; }
+    else if (def.id === 'sneeze') { pet.x = Math.max(24, Math.min(54, pet.x)); pet.dir = 1; }
+    else if (def.id === 'ear_scratch') { pet.x = Math.max(24, Math.min(54, pet.x)); pet.dir = 1; W.pet.say('ITCHY!', 2.0); }
     else if (def.id === 'dig_mud') { pet.x = 40; pet.dir = 1; W.pet.say('DIG DIG!', 2.2); }
-    else if (def.id === 'roll_over') { pet.x = 36; pet.quirk.emote = 'heart'; }
-    else if (def.id === 'stare_glass') { pet.tx = 34; pet.quirk.emote = 'quest'; }
-    else if (def.id === 'sulk_back') { pet.x = 50; pet.tx = 50; pet.quirk.emote = 'puff'; }
+    else if (def.id === 'roll_over') { pet.x = 36; pet.quirk.emote = 'heart'; W.pet.say('PET ME?', 2.2); if (W.audio) W.audio.play('yap'); }
+    else if (def.id === 'stare_glass') { pet.tx = 34; pet.quirk.emote = 'quest'; W.pet.say('HI?', 2.2); }
+    else if (def.id === 'sulk_back') { pet.x = 50; pet.tx = 50; pet.quirk.emote = 'puff'; W.pet.say('HMPH!', 2.4); }
     else if (def.id === 'howl_moon') { pet.x = 36; pet.dir = 1; pet.quirk.emote = 'note'; W.pet.say('AWOO!', 3.2); }
     else if (def.id === 'welcome_burst') {
       pet.x = 34; pet.quirk.emote = 'heart'; W.pet.say('MISSED U!', 3.2);
       for (var i = 0; i < 4; i++) W.pet.spawn('heart', 26 + i * 11, 52 - (i % 2) * 4, (i - 1.5) * 3, -11, 1.8);
-    } else if (def.id === 'snow_play') { pet.x = 36; pet.dir = 1; pet.quirk.emote = 'sparkle'; W.pet.say('SNOW!', 2.4); }
+    } else if (def.id === 'snow_play') { pet.x = 36; pet.dir = 1; pet.quirk.emote = 'sparkle'; W.pet.say('SNOW!', 2.4); if (W.audio) W.audio.play('yap'); }
     W.state.addLog('Quirk -> ' + def.label);
   }
 
@@ -5341,11 +5469,12 @@ window.WUFFLET = window.WUFFLET || {};
 
   function update(pet, dt, t, st, w, ph) {
     var dog = W.state.activeDog();
-    if (!dog || dog.health === 'DECEASED' || st.mood === 'SLEEPING') return;
+    if (!dog || dog.health === 'DECEASED' || dog.overfedSec > 0 || st.mood === 'SLEEPING') return;
     if (W.pairPlay && W.pairPlay.isActive()) return;
 
-    // Idle director roll every 8-20s
+    // Idle director roll every 8-20s (paused right before 10s idle nap so nap lands cleanly)
     if (pet.action === 'idle' && (dog.health === 'FINE' || dog.health === 'HUNGRY')) {
+      if ((st.idleSec || 0) >= 8.5) return;
       rollTimer -= dt;
       if (rollTimer <= 0) {
         rollTimer = 8 + Math.random() * 12;
@@ -5390,6 +5519,7 @@ window.WUFFLET = window.WUFFLET || {};
         q.applied = true;
         pet.x = Math.min(62, pet.x + 6);
         W.pet.say('ACHOO!', 1.5);
+        if (W.audio) W.audio.play('sneeze');
         for (var si = 0; si < 5; si++) W.pet.spawn('breath', pet.x + 24, 70, 14 + Math.random() * 14, -6 + Math.random() * 10, 0.55, P.WHITE);
       }
       pet.y = (q.timer >= 0.45 && q.timer < 0.8) ? 59 : 62;
@@ -6194,21 +6324,18 @@ window.WUFFLET = window.WUFFLET || {};
       if (blink) { ctx.fillStyle = pal.WHITE; ctx.fillRect(90, 14, 1, 1); }
     }
 
-    // Speech Bubble centered above Dog 1 (and Dog 2 if speaking), lifted above any emote badge
+    // Speech Bubble: strictly one bubble at a time, centered above speaking dog, lifted above emote badge
     var d0 = (st.dogs && st.dogs[0]) || dog;
-    var hasEmote0 = !!(pet.quirk && pet.quirk.emote);
-    var b0Top = Math.min(hasEmote0 ? 35 : 44, Math.max(23, Math.round(pet.y - (hasEmote0 ? 25 : 16))));
     var hasB0 = !!(pet.bubble && pet.bubbleTimer > 0 && d0.health !== 'DECEASED');
-    if (hasB0) {
+    var a1 = (st.dogs && st.dogs.length > 1 && K.dog2 && st.dogs[1].health !== 'DECEASED') ? K.dog2.actor : null;
+    var hasB1 = !!(a1 && a1.bubble && a1.bubbleTimer > 0);
+    if (hasB0 && (!hasB1 || pet.bubbleTimer >= a1.bubbleTimer)) {
+      var hasEmote0 = !!(pet.quirk && pet.quirk.emote);
+      var b0Top = Math.min(hasEmote0 ? 35 : 44, Math.max(23, Math.round(pet.y - (hasEmote0 ? 25 : 16))));
       drawBubble(ctx, pet.bubble, pet.x + 14, b0Top);
-    }
-    if (st.dogs && st.dogs.length > 1 && K.dog2 && st.dogs[1].health !== 'DECEASED') {
-      var a1 = K.dog2.actor;
-      if (a1.bubble && a1.bubbleTimer > 0) {
-        var b1Top = Math.min(a1.emote ? 35 : 42, Math.max(22, Math.round(a1.y - (a1.emote ? 25 : 16))));
-        if (hasB0 && Math.abs((a1.x + 14) - (pet.x + 14)) < 36) b1Top = Math.max(20, b0Top - 12);
-        drawBubble(ctx, a1.bubble, a1.x + 14, b1Top);
-      }
+    } else if (hasB1) {
+      var b1Top = Math.min(a1.emote ? 35 : 42, Math.max(22, Math.round(a1.y - (a1.emote ? 25 : 16))));
+      drawBubble(ctx, a1.bubble, a1.x + 14, b1Top);
     }
 
     // 5 Need Micro-Bars (x: 9..87, y: 92..94): five 14x2 bars with 2px gaps
@@ -6312,6 +6439,10 @@ window.WUFFLET = window.WUFFLET || {};
       if (u < 1) {
         b.y = 80 - Math.sin(u * Math.PI) * 32;
       } else {
+        if (!b.bounced) {
+          b.bounced = true;
+          if (W.audio) W.audio.play('bounce');
+        }
         b.bounceT = Math.min(1, (b.bounceT || 0) + dt / 0.22);
         b.y = 80 - Math.sin(b.bounceT * Math.PI) * 6;
       }
@@ -6376,11 +6507,14 @@ window.WUFFLET = window.WUFFLET || {};
           age: 0, stay: 2.2, fade: 0.55, alpha: 1
         };
         pet.ball = null;
-        if (W.audio) W.audio.play('ball');
+        if (W.audio) W.audio.play('bounce');
       }
       if (f.timer >= 0.26) {
         f.phase = 'wag';
         f.timer = 0;
+        var dog0 = W.state && W.state.activeDog ? W.state.activeDog() : null;
+        var dropMsg = (W.traits && dog0 && dog0.dominantTrait !== 'Balanced') ? W.traits.pickSpeech(dog0, 'AGAIN!') : 'AGAIN!';
+        W.pet.say(dropMsg, 2.2);
         W.pet.spawn('heart', pet.x + 12, pet.y - 1, 2, -11, 1.15);
         W.pet.spawn('sparkle', pet.x + 18, pet.y + 1, -3, -9, 0.95);
       }
@@ -6446,10 +6580,16 @@ window.WUFFLET = window.WUFFLET || {};
         pet.dir = 1;
         fd.phase = 'eat';
         fd.timer = 0;
+        fd.crunched2 = false;
+        if (W.audio) W.audio.play('crunch');
       }
     } else if (fd.phase === 'eat') {
       pet.dir = 1;
       pet.y = 62;
+      if (!fd.crunched2 && fd.timer >= 1.05) {
+        fd.crunched2 = true;
+        if (W.audio) W.audio.play('crunch');
+      }
       if (Math.random() < dt * 5.5) {
         W.pet.spawn('crumb', bowl.x + 2 + Math.random() * 7, bowl.y + 1, (Math.random() - 0.5) * 18, -9 - Math.random() * 8, 0.45, Math.random() < 0.5 ? W.PAL.TAN : W.PAL.BROWN);
       }
@@ -6459,6 +6599,8 @@ window.WUFFLET = window.WUFFLET || {};
         bowl.level = 0;
         fd.phase = 'lick';
         fd.timer = 0;
+        var fDog = W.state && W.state.activeDog ? W.state.activeDog() : null;
+        if (!fDog || !fDog.isSick) W.pet.say('SO GOOD!', 2.0);
         W.pet.spawn('sparkle', pet.x + 20, pet.y + 2, 2, -8, 0.85);
       }
     } else if (fd.phase === 'lick') {
@@ -6518,6 +6660,7 @@ window.WUFFLET = window.WUFFLET || {};
     walk: null,
     vet: null,
     quirk: null,
+    wakeGreet: null,
     kibbles: [],
     particles: []
   };
@@ -6525,6 +6668,7 @@ window.WUFFLET = window.WUFFLET || {};
   function say(text, dur) {
     pet.bubble = text;
     pet.bubbleTimer = dur || 2.8;
+    if (W.dog2 && W.dog2.actor) W.dog2.actor.bubbleTimer = 0;
   }
 
   function spawn(type, x, y, vx, vy, life, col) {
@@ -6534,7 +6678,7 @@ window.WUFFLET = window.WUFFLET || {};
   function clearActiveSeq() {
     pet.fetch = null; pet.ball = null; pet.feed = null; pet.bowl = null;
     pet.med = null; pet.bath = null; pet.walk = null; pet.vet = null;
-    pet.quirk = null; pet.kibbles = []; pet.bone = null; pet.bubbleTimer = 0;
+    pet.quirk = null; pet.wakeGreet = null; pet.kibbles = []; pet.bone = null; pet.bubbleTimer = 0;
     if (W.dog2) W.dog2.actor.bubbleTimer = 0;
   }
 
@@ -6585,7 +6729,9 @@ window.WUFFLET = window.WUFFLET || {};
       return;
     }
 
-    if (pet.action !== 'fetch' && pet.action !== 'feed' && pet.action !== 'walk' && pet.action !== 'bath' && pet.action !== 'vet' && pet.action !== 'pair' && pet.actionTimer > 0) {
+    if (W.nap) W.nap.step(dt, st, dog, pet);
+
+    if (pet.action !== 'fetch' && pet.action !== 'feed' && pet.action !== 'walk' && pet.action !== 'bath' && pet.action !== 'vet' && pet.action !== 'pair' && pet.action !== 'wake_greet' && pet.actionTimer > 0) {
       pet.actionTimer -= dt;
       if (pet.actionTimer <= 0) {
         pet.action = 'idle';
@@ -6595,7 +6741,7 @@ window.WUFFLET = window.WUFFLET || {};
       }
     }
 
-    if (st.mood === 'SLEEPING' && pet.action !== 'fetch' && pet.action !== 'med' && pet.action !== 'bath' && pet.action !== 'vet' && pet.action !== 'pair') {
+    if (st.mood === 'SLEEPING' && pet.action !== 'fetch' && pet.action !== 'med' && pet.action !== 'bath' && pet.action !== 'vet' && pet.action !== 'pair' && pet.action !== 'wake_greet') {
       clearActiveSeq();
       pet.queuedBall = null;
       if (pet.sleepState !== 'inside') {
@@ -6603,7 +6749,7 @@ window.WUFFLET = window.WUFFLET || {};
         var sdx = 10 - pet.x;
         if (Math.abs(sdx) > 3.5) {
           pet.dir = sdx > 0 ? 1 : -1;
-          pet.x += Math.sign(sdx) * Math.min(Math.abs(sdx), 26 * dt);
+          pet.x += Math.sign(sdx) * Math.min(Math.abs(sdx), 38 * dt);
           pet.y = 62;
         } else {
           pet.sleepState = 'inside';
@@ -6616,7 +6762,7 @@ window.WUFFLET = window.WUFFLET || {};
       } else {
         pet.x = 9;
         pet.y = 60;
-        if (pet.bubble !== 'SO LATE..' && pet.bubble !== 'GRR..' && pet.bubble !== 'ZZZ') pet.bubbleTimer = 0;
+        if ((st.idleNap && pet.bubble !== 'Too full…') || (pet.bubble !== 'SO LATE..' && pet.bubble !== 'GRR..' && pet.bubble !== 'ZZZ' && pet.bubble !== 'Too full…')) pet.bubbleTimer = 0;
         pet.zzzTimer -= dt;
         if (pet.zzzTimer <= 0) {
           pet.zzzTimer = 1.3;
@@ -6641,6 +6787,8 @@ window.WUFFLET = window.WUFFLET || {};
       pet.dreamActive = 0;
       if (pet.action === 'pair') {
         // Driven by W.pairPlay
+      } else if (pet.action === 'wake_greet') {
+        if (W.nap) W.nap.updateWakeGreet(pet, dt, st);
       } else if (pet.action === 'fetch') {
         W.petSeq.updateFetch(pet, dt);
       } else if (pet.action === 'feed') {
@@ -6659,6 +6807,8 @@ window.WUFFLET = window.WUFFLET || {};
         pet.x += (sickX - pet.x) * Math.min(1, dt * 2.2);
         pet.y += (62 - pet.y) * Math.min(1, dt * 4);
         pet.dir = 1;
+      } else if (dog.overfedSec > 30 || pet.action === 'overfed' || pet.action === 'tired_flop') {
+        pet.y += (62 - pet.y) * Math.min(1, dt * 6);
       } else if (pet.action === 'zoomies') {
         var nx = 34 + Math.sin(t * 7.5) * 26;
         pet.dir = nx >= pet.x ? 1 : -1;
@@ -6742,6 +6892,7 @@ window.WUFFLET = window.WUFFLET || {};
     action: 'idle', actionTimer: 0, patrolWait: 2.0,
     sleepState: 'out', emote: null, bubble: '', bubbleTimer: 0,
     poseOverride: null, ballInMouth: false, perkTimer: 0,
+    fetch: null, ball: null,
     med: null, bath: null, vet: null
   };
 
@@ -6750,6 +6901,7 @@ window.WUFFLET = window.WUFFLET || {};
   function say(text, dur) {
     actor.bubble = text;
     actor.bubbleTimer = dur || 2.6;
+    if (W.pet && W.pet.data) W.pet.data.bubbleTimer = 0;
   }
 
   function resetActor() {
@@ -6757,6 +6909,7 @@ window.WUFFLET = window.WUFFLET || {};
     actor.action = 'idle'; actor.actionTimer = 0; actor.patrolWait = 2.0;
     actor.sleepState = 'out'; actor.emote = null; actor.bubble = ''; actor.bubbleTimer = 0;
     actor.poseOverride = null; actor.ballInMouth = false; actor.perkTimer = 0;
+    actor.fetch = null; actor.ball = null;
   }
 
   function addSecondDog(opts) {
@@ -6777,6 +6930,7 @@ window.WUFFLET = window.WUFFLET || {};
     }
     actor.x = 54; actor.tx = 54; actor.dir = -1;
     say('ARF! HI!', 3.0);
+    if (W.audio) W.audio.play('yap');
     if (W.pet) {
       W.pet.spawn('heart', 64, 54, 0, -10, 1.5);
       W.pet.spawn('sparkle', 58, 56, 2, -8, 1.2);
@@ -6810,20 +6964,52 @@ window.WUFFLET = window.WUFFLET || {};
 
     if (W.pairPlay && W.pairPlay.isActive()) return;
 
-    if (actor.actionTimer > 0) {
+    if (actor.actionTimer > 0 && actor.action !== 'fetch') {
       actor.actionTimer -= dt;
       if (actor.actionTimer <= 0) {
         actor.action = 'idle'; actor.emote = null; actor.poseOverride = null;
       }
     }
 
-    if (st.mood === 'SLEEPING' && W.pet.data.action !== 'fetch') {
+    if (actor.action === 'fetch' && actor.fetch && actor.ball) {
+      var f = actor.fetch, b = actor.ball;
+      f.timer += dt;
+      if (!b.inMouth && f.phase === 'chase') {
+        b.t = Math.min(1, b.t + dt / b.dur);
+        b.x = b.sx + (b.ex - b.sx) * b.t;
+        if (b.t < 1) b.y = 78 - Math.sin(b.t * Math.PI) * 30;
+        else { if (!b.bounced) { b.bounced = true; if (W.audio) W.audio.play('bounce'); } b.y = 78; }
+      }
+      if (f.phase === 'chase') {
+        var fdx = actor.tx - actor.x;
+        actor.dir = fdx >= 0 ? 1 : -1;
+        if (Math.abs(fdx) > 2) actor.x += Math.sign(fdx) * Math.min(Math.abs(fdx), 60 * dt);
+        if (b.t >= 1 && Math.abs(actor.tx - actor.x) <= 3) { b.inMouth = true; actor.ballInMouth = true; f.phase = 'carry'; f.timer = 0; actor.tx = 48; }
+      } else if (f.phase === 'carry') {
+        var cdx = actor.tx - actor.x;
+        actor.dir = cdx >= 0 ? 1 : -1;
+        if (Math.abs(cdx) > 2) actor.x += Math.sign(cdx) * Math.min(Math.abs(cdx), 34 * dt);
+        else {
+          actor.ballInMouth = false; actor.ball = null; actor.fetch = null; actor.action = 'idle'; actor.actionTimer = 0;
+          W.pet.data.droppedBall = { x: actor.x + (actor.dir > 0 ? 22 : 2), y: 80, vx: actor.dir * 12, age: 0, stay: 2.0, fade: 0.5, alpha: 1 };
+          if (W.audio) W.audio.play('bounce');
+        }
+      }
+      return;
+    }
+
+    if (actor.action === 'tired_flop' || actor.action === 'overfed' || dog1.overfedSec > 30) {
+      actor.y += (60 - actor.y) * Math.min(1, dt * 6);
+      return;
+    }
+
+    if (st.mood === 'SLEEPING' && W.pet.data.action !== 'fetch' && W.pet.data.action !== 'wake_greet') {
       if (actor.sleepState !== 'inside') {
         actor.sleepState = 'entering';
         var sdx = 12 - actor.x;
         if (Math.abs(sdx) > 3.5) {
           actor.dir = sdx > 0 ? 1 : -1;
-          actor.x += Math.sign(sdx) * Math.min(Math.abs(sdx), 26 * dt);
+          actor.x += Math.sign(sdx) * Math.min(Math.abs(sdx), 38 * dt);
           actor.y = 60;
         } else {
           actor.sleepState = 'inside'; actor.x = 12; actor.y = 60; actor.dir = 1; actor.bubbleTimer = 0;
@@ -6844,6 +7030,15 @@ window.WUFFLET = window.WUFFLET || {};
 
     if (actor.action === 'pet') {
       if (Math.random() < dt * 2.5 && W.pet) W.pet.spawn('heart', actor.x + 12, actor.y + 1, 0, -11, 1.3);
+      return;
+    }
+    if (actor.action === 'greet') {
+      var gdx = actor.tx - actor.x;
+      if (Math.abs(gdx) > 1.5) {
+        actor.dir = gdx > 0 ? 1 : -1;
+        actor.x += Math.sign(gdx) * Math.min(Math.abs(gdx), 42 * dt);
+      } else { actor.x = actor.tx; }
+      actor.y = 60;
       return;
     }
 
@@ -6920,12 +7115,23 @@ window.WUFFLET = window.WUFFLET || {};
     W.drawSprite(ctx, W.SPRITES.props.heart, 15, hy, false);
   }
 
+  function startFetch(side) {
+    var st = W.state.get();
+    var startX = side < 0 ? 74 : 20, endX = side < 0 ? 14 : 78;
+    actor.ball = { sx: startX, ex: endX, x: startX, y: 66, t: 0, dur: 0.70, bounced: false, inMouth: false };
+    actor.fetch = { phase: 'chase', side: side, timer: 0 };
+    actor.action = 'fetch'; actor.tx = side < 0 ? 12 : 56; actor.ty = 60; actor.dir = side;
+    if (st.dogs[1]) W.state.applyDelta({ fun: 20, energy: -8, love: 6 }, 1);
+    if (W.audio) { W.audio.play('ball'); W.audio.play('yap'); }
+  }
+
   W.dog2 = {
     actor: actor,
     say: say,
     reset: resetActor,
     add: addSecondDog,
     remove: removeSecondDog,
+    startFetch: startFetch,
     update: update,
     drawDualPeekSleep: drawDualPeekSleep,
     clearCache: function () { dualCache = {}; }
@@ -6990,6 +7196,7 @@ window.WUFFLET = window.WUFFLET || {};
       b.t = Math.min(1, b.t + dt / b.dur);
       b.x = b.sx + (b.ex - b.sx) * b.t;
       b.y = 80 - Math.sin(b.t * Math.PI) * 30;
+      if (b.t >= 1 && !b.bounced) { b.bounced = true; if (W.audio) W.audio.play('bounce'); }
       var gx = b.ex - (pair.side > 0 ? 22 : 4);
       var sx = Math.max(8, Math.min(60, gx - pair.side * 16));
       gA.dir = gx >= gA.x ? 1 : -1; gA.x += Math.sign(gx - gA.x) * Math.min(Math.abs(gx - gA.x), 64 * dt);
@@ -7001,8 +7208,8 @@ window.WUFFLET = window.WUFFLET || {};
         sA.dir = gA.x >= sA.x ? 1 : -1; sA.x += Math.sign(gA.x - sA.x) * Math.min(Math.abs(gA.x - sA.x), 56 * dt);
         if (Math.abs(gA.x - sA.x) < 16) {
           pair.stolen = true; pair.holder = 1 - pair.grabber;
-          if (pair.holder === 1) { W.dog2.say('MINE!', 2.2); p1.emote = 'bang'; W.pet.say('HEY!', 1.6); }
-          else { W.pet.say('MINE!', 2.2); W.dog2.say('HEY!', 1.6); }
+          if (pair.holder === 1) { W.dog2.say('MINE!', 2.2); p1.emote = 'bang'; W.pet.say('HEY!', 1.6); if (W.audio) W.audio.play('yap'); }
+          else { W.pet.say('MINE!', 2.2); W.dog2.say('HEY!', 1.6); if (W.audio) W.audio.play('bark'); }
           if (W.traits) W.traits.onEvent(st.dogs[pair.holder], 'mischief_reward', st);
         }
       }
@@ -7034,7 +7241,7 @@ window.WUFFLET = window.WUFFLET || {};
       }
       p0.x += Math.min(20 - p0.x, 38 * dt); p0.dir = 1;
       p1.x -= Math.min(p1.x - 48, 38 * dt); p1.dir = -1;
-      if (pair.timer >= 1.15) { pair.phase = 'eat'; pair.bowlLevel = 4; }
+      if (pair.timer >= 1.15) { pair.phase = 'eat'; pair.bowlLevel = 4; if (W.audio) W.audio.play('crunch'); }
     } else {
       p0.x = 20; p0.dir = 1; p1.x = 48; p1.dir = -1;
       pair.bowlLevel = Math.max(0, 4 - Math.floor((pair.timer - 1.15) / 0.65));
@@ -7076,6 +7283,7 @@ window.WUFFLET = window.WUFFLET || {};
   function bothReady(st) {
     if (!st.dogs || st.dogs.length < 2) return false;
     var d0 = st.dogs[0], d1 = st.dogs[1];
+    if (d0.overfedSec > 0 || d1.overfedSec > 0) return false;
     return (d0.health === 'FINE' || d0.health === 'HUNGRY') && (d1.health === 'FINE' || d1.health === 'HUNGRY');
   }
 
@@ -7154,7 +7362,11 @@ window.WUFFLET = window.WUFFLET || {};
       clear();
       return false;
     }
-    if (W.audio) W.audio.play(type === 'food_race' ? 'feed' : 'ball');
+    if (W.audio) {
+      if (type === 'synced_bark') { W.audio.play('bark'); setTimeout(function () { if (W.audio) W.audio.play('yap'); }, 160); }
+      else if (type === 'tug') W.audio.play('yap');
+      else W.audio.play(type === 'food_race' ? 'feed' : 'ball');
+    }
     return true;
   }
 
@@ -7254,8 +7466,8 @@ window.WUFFLET = window.WUFFLET || {};
         jelA.x += Math.sign(jdx) * Math.min(Math.abs(jdx), 42 * dt);
       } else if (!pair.nudged) {
         pair.nudged = true;
-        if (pair.otherIdx === 1) { p1.emote = 'puff'; W.dog2.say('ME TOO!', 2.4); }
-        else W.pet.say('ME TOO!', 2.4);
+        if (pair.otherIdx === 1) { p1.emote = 'puff'; W.dog2.say('ME TOO!', 2.4); if (W.audio) W.audio.play('yap'); }
+        else { W.pet.say('ME TOO!', 2.4); if (W.audio) W.audio.play('bark'); }
       }
       if (Math.random() < dt * 2.5) W.pet.spawn('heart', petA.x + 12, petA.y, 0, -10, 1.2);
     } else if (pair.type === 'food_race') {
@@ -7310,39 +7522,77 @@ window.WUFFLET = window.WUFFLET || {};
       st.needs.love = Math.max(st.needs.love, 22);
     }
   }
-  function touchInteract(dog, st) { if (W.traits) W.traits.recordInteraction(dog, st); }
+  var PET_LINES = ['LOVE U!', 'HEHE!', 'SO GOOD!', 'ARF!'];
+  function touchInteract(dog, st) { st.idleSec = 0; if (W.traits) W.traits.recordInteraction(dog, st); }
   function stopSeqs() { W.pet.clearActiveSeq(); if (W.pairPlay) W.pairPlay.clear(); W.pet.data.queuedBall = null; }
+  function isOverfed(dog) { return !!(dog && dog.overfedSec > 0); }
+
+  function rejectOverfed(dog, dogIdx) {
+    if (dogIdx === 1 && W.dog2) W.dog2.say('Too full…', 2.6);
+    else W.pet.say('Too full…', 2.6);
+    W.state.addLog((dog ? dog.name : 'Dog') + ' is too full');
+    if (W.audio) W.audio.play('sleep');
+  }
+
+  function flopTired(actor, dog, dogIdx, showBubble) {
+    actor.action = 'tired_flop';
+    actor.actionTimer = 3.2;
+    actor.tx = actor.x;
+    actor.ty = dogIdx === 1 ? 60 : 62;
+    if (showBubble) {
+      if (dogIdx === 1 && W.dog2) W.dog2.say('Too tired…', 3.0);
+      else W.pet.say('Too tired…', 3.0);
+    }
+    W.state.addLog(dog.name + ' is too tired to play');
+  }
 
   function startBootGreeting() {
     var pet = W.pet.data, st = W.state.get(), dog = W.state.activeDog();
-    W.pet.clearActiveSeq();
-    pet.queuedBall = null;
+    st.idleNap = false; st.idleSec = 0;
+    W.pet.clearActiveSeq(); pet.queuedBall = null;
     pet.x = 12; pet.y = 60; pet.dir = 1;
+    if (dog.overfedSec > 30) {
+      pet.x = 34; pet.y = 62; pet.action = 'overfed'; pet.actionTimer = 2.0;
+      W.pet.say('Too full…', 2.8);
+      return;
+    }
     if (st.mood === 'SLEEPING') {
       pet.sleepState = 'inside';
       if (W.dog2 && st.dogs.length > 1) W.dog2.actor.sleepState = 'inside';
       pet.x = 9; pet.y = 60; pet.action = 'sleep';
-      W.pet.say('SO LATE..', 3.2);
+      if (!(dog.overfedSec > 0)) W.pet.say('SO LATE..', 3.6);
       W.state.addLog('Approach -> Sleepy blink');
       return;
     }
     var awayMs = st.simNow - (st.lastActiveAt || st.simNow);
-    W.state.markDailyGreet();
-    touchInteract(dog, st);
+    W.state.markDailyGreet(); touchInteract(dog, st);
     if (awayMs >= 2 * 3600000 && W.quirks && dog.health === 'FINE') {
       W.quirks.start('welcome_burst', true);
+      if (W.audio) W.audio.play('greet');
       return;
     }
-    pet.action = 'greet'; pet.actionTimer = 4.0; pet.tx = 34; pet.ty = 62;
+    pet.action = 'greet'; pet.actionTimer = 4.4; pet.tx = 34; pet.ty = 62;
     var greet = W.state.getGreetingText();
-    W.pet.say(greet, 3.6);
+    W.pet.say(greet, 4.2);
     W.state.addLog('Approach -> ' + greet);
+    if (W.audio) W.audio.play('greet');
+  }
+
+  function applyMealToDog(di, idx, st) {
+    W.state.syncMealDay(di);
+    di.mealsToday = (di.mealsToday || 0) + 1;
+    if (!di.isSick) { di.hoursSinceMeal = 0; di.health = 'FINE'; di.alertedStages = {}; }
+    var over = di.mealsToday >= 3;
+    if (over) di.overfedSec = 60;
+    W.state.applyDelta({ hunger: 35, love: over ? 2 : 5 }, idx);
+    return over;
   }
 
   function actFeed() {
     var pet = W.pet.data, st = W.state.get(), dog = W.state.activeDog();
     if (dog.health === 'DECEASED') return;
     touchInteract(dog, st);
+    if (isOverfed(dog)) { rejectOverfed(dog, st.activeDogIdx); return; }
     if (st.mood === 'SLEEPING') {
       pet.perkTimer = 0.6; W.pet.say('GRR..', 1.4);
       W.state.applyDelta({ energy: -3 }); W.state.addLog('Tap Top -> Grumble (-3 Energy)');
@@ -7350,67 +7600,114 @@ window.WUFFLET = window.WUFFLET || {};
     }
     forgiveSulk(); stopSeqs();
     if (st.dogs.length > 1 && st.dogs[1].health !== 'DECEASED' && W.pairPlay) {
+      var anyOver = false;
       for (var i = 0; i < st.dogs.length; i++) {
-        var di = st.dogs[i];
-        if (!di.isSick) { di.hoursSinceMeal = 0; di.health = 'FINE'; di.alertedStages = {}; }
-        W.state.applyDelta({ hunger: 35, fun: 5, love: 5 }, i);
+        if (!isOverfed(st.dogs[i]) && applyMealToDog(st.dogs[i], i, st)) anyOver = true;
       }
       if (W.care) W.care.recordEvent('bowl');
+      if (anyOver) {
+        if (st.dogs[0].overfedSec > 0) { pet.action = 'overfed'; pet.actionTimer = 3.0; }
+        if (st.dogs[1].overfedSec > 0 && W.dog2) { W.dog2.actor.action = 'overfed'; W.dog2.actor.actionTimer = 3.0; }
+        W.pet.say('Too full…', 3.2);
+        if (W.audio) W.audio.play('crunch');
+        W.state.evaluateMood(); W.state.save();
+        return;
+      }
       W.pairPlay.start('food_race', null, true);
       return;
     }
-    if (dog.needs.hunger >= 95 && !dog.isSick) {
-      pet.bone = { x: 54, y: 18, tx: 54, ty: 78, phase: 'drop' };
-      pet.action = 'bury'; pet.actionTimer = 2.4; pet.tx = 34; pet.ty = 62;
-      W.pet.say('FULL!', 2.4);
-      if (dog.favCounts) dog.favCounts.bone = (dog.favCounts.bone || 0) + 1;
-      W.state.applyDelta({ fun: 3 }); W.state.addLog('Tap Top -> Buried bone (+3 Fun)');
-      if (W.audio) W.audio.play('feed');
+    var overfed = applyMealToDog(dog, st.activeDogIdx, st);
+    if (W.care) W.care.recordEvent('bowl');
+    if (overfed) {
+      pet.action = 'overfed'; pet.actionTimer = 3.0; pet.tx = pet.x; pet.ty = 62;
+      W.pet.say('Too full…', 3.2);
+      W.state.addLog('Meal ' + dog.mealsToday + '/2 -> Overfed! Puffed for 60s');
+      if (W.audio) W.audio.play('crunch');
+      W.state.evaluateMood(); W.state.save();
       return;
     }
     pet.bowl = { x: 58, y: 76, level: 0, caught: 0, slide: 0, alpha: 1 };
-    pet.feed = { phase: 'pour', timer: 0, spawnAcc: 0.08 };
+    pet.feed = { phase: 'pour', timer: 0, spawnAcc: 0.08, crunched2: false };
     pet.kibbles = []; pet.action = 'feed'; pet.tx = 37; pet.ty = 62;
-    if (!dog.isSick) { dog.hoursSinceMeal = 0; dog.health = 'FINE'; dog.alertedStages = {}; }
+    if (!dog.isSick) W.pet.say('YUM!', 2.4);
     else if (dog.cureTimer <= 0) W.pet.say('NEED MED!', 2.4);
-    W.state.applyDelta({ hunger: 35, love: 5 });
-    if (W.care) W.care.recordEvent('bowl');
-    W.state.addLog('Feed -> Kibble bowl (+35 Hunger' + (dog.isSick ? ', still needs medicine!' : '') + ')');
+    else W.pet.say('YUM!', 2.2);
+    W.state.addLog('Meal ' + dog.mealsToday + '/2 -> Kibble bowl (+35 Hunger' + (dog.isSick ? ', still needs medicine!' : '') + ')');
     if (W.audio) W.audio.play('feed');
+    W.state.save();
   }
 
   function actBall(side, force) {
     var pet = W.pet.data, st = W.state.get(), dog = W.state.activeDog();
     if (dog.health === 'DECEASED') return;
     touchInteract(dog, st);
-    if ((dog.health === 'SICK' || dog.health === 'CRITICAL') && !force) { W.pet.say('TOO SICK', 1.8); return; }
+    var d0 = st.dogs[0], d1 = st.dogs.length > 1 && st.dogs[1].health !== 'DECEASED' ? st.dogs[1] : null;
+    if (!d1) {
+      if (isOverfed(d0)) { rejectOverfed(d0, 0); return; }
+      if ((d0.health === 'SICK' || d0.health === 'CRITICAL') && !force) { W.pet.say('TOO SICK', 1.8); return; }
+      if (d0.needs.energy < 20) {
+        if (st.mood === 'SLEEPING') {
+          st.wakeOverrideSec = Math.max(st.wakeOverrideSec, 120); st.idleNap = false;
+          pet.sleepState = 'out'; pet.x = Math.max(24, pet.x); pet.y = 62;
+        }
+        stopSeqs(); flopTired(pet, d0, 0, true);
+        if (W.audio) W.audio.play('sleep');
+        W.state.evaluateMood(); return;
+      }
+    } else {
+      var o0 = isOverfed(d0), o1 = isOverfed(d1);
+      var t0 = d0.needs.energy < 20, t1 = d1.needs.energy < 20;
+      var s0 = d0.health === 'SICK' || d0.health === 'CRITICAL';
+      var s1 = d1.health === 'SICK' || d1.health === 'CRITICAL';
+      if (o0 && (o1 || t1 || s1)) { rejectOverfed(d0, 0); return; }
+      if (st.activeDogIdx === 1 && o1 && (o0 || t0 || s0)) { rejectOverfed(d1, 1); return; }
+      if (t0 && (t1 || o1 || s1)) {
+        if (st.mood === 'SLEEPING') { st.wakeOverrideSec = Math.max(st.wakeOverrideSec, 120); st.idleNap = false; pet.sleepState = 'out'; W.dog2.actor.sleepState = 'out'; }
+        stopSeqs(); flopTired(pet, d0, 0, st.activeDogIdx !== 1);
+        if (t1) flopTired(W.dog2.actor, d1, 1, st.activeDogIdx === 1);
+        if (W.audio) W.audio.play('sleep');
+        W.state.evaluateMood(); return;
+      }
+      if ((t0 || o0 || s0) && !t1 && !o1 && !s1 && W.dog2 && W.dog2.startFetch) {
+        if (st.mood === 'SLEEPING') { st.wakeOverrideSec = Math.max(st.wakeOverrideSec, 300); st.idleNap = false; pet.sleepState = 'out'; W.dog2.actor.sleepState = 'out'; }
+        stopSeqs();
+        if (t0) flopTired(pet, d0, 0, true);
+        else if (o0) rejectOverfed(d0, 0);
+        W.dog2.startFetch(side);
+        W.state.evaluateMood(); return;
+      }
+      if (t1 && !t0 && !o0 && !s0) {
+        flopTired(W.dog2.actor, d1, 1, st.activeDogIdx === 1);
+      }
+    }
     if (pet.action === 'fetch' && !force) {
       if (pet.queuedBall === null) { pet.queuedBall = side; if (W.traits) W.traits.onEvent(dog, 'tease', st); }
       return;
     }
-    var wasSleeping = (st.mood === 'SLEEPING'), tired = wasSleeping || dog.needs.energy < 20 || st.mood === 'DROWSY';
+    var wasSleeping = (st.mood === 'SLEEPING');
     if (wasSleeping) {
-      st.wakeOverrideSec = Math.max(st.wakeOverrideSec, 600); pet.sleepState = 'out'; pet.x = 14; pet.y = 62;
+      st.wakeOverrideSec = Math.max(st.wakeOverrideSec, 600); st.idleNap = false; pet.sleepState = 'out'; pet.x = 14; pet.y = 62;
       if (W.dog2) { W.dog2.actor.sleepState = 'out'; W.dog2.actor.x = 46; }
-    } else if (dog.needs.energy < 20 || st.autoNap || W.state.isInSleepWindow(st.simMinutes)) {
+    } else if (st.autoNap || W.state.isInSleepWindow(st.simMinutes)) {
       st.wakeOverrideSec = Math.max(st.wakeOverrideSec, 180);
     }
     forgiveSulk(); W.pet.clearActiveSeq(); if (W.pairPlay) W.pairPlay.clear();
     pet.droppedBall = null; if (force) pet.queuedBall = null;
     if (W.traits) W.traits.onEvent(dog, 'fetch', st);
-    if (st.dogs.length > 1 && !wasSleeping && W.pairPlay && W.pairPlay.start('ball_steal', side, false)) {
+    var bothCanPlay = d1 && d1.needs.energy >= 20 && !isOverfed(d1) && d1.health !== 'SICK' && d1.health !== 'CRITICAL';
+    if (bothCanPlay && !wasSleeping && W.pairPlay && W.pairPlay.start('ball_steal', side, false)) {
       if (W.care) W.care.recordEvent('ball'); return;
     }
     var startX = side < 0 ? 76 : 20, endX = side < 0 ? 14 : 82;
-    pet.ball = { sx: startX, ex: endX, x: startX, y: 66, t: 0, dur: 0.72, bounceT: 0, inMouth: false };
-    pet.fetch = { phase: wasSleeping ? 'wake' : 'chase', side: side, timer: 0, tired: tired };
+    pet.ball = { sx: startX, ex: endX, x: startX, y: 66, t: 0, dur: 0.72, bounceT: 0, bounced: false, inMouth: false };
+    pet.fetch = { phase: wasSleeping ? 'wake' : 'chase', side: side, timer: 0, tired: false };
     pet.action = 'fetch'; pet.tx = side < 0 ? 12 : 57; pet.ty = 62; pet.dir = wasSleeping ? 1 : side;
-    if (wasSleeping) W.pet.say('YAWN!', 1.4); else if (tired) W.pet.say('TIRED..', 1.2);
-    var eDelta = dog.needs.energy > 15 ? -8 : (dog.needs.energy > 5 ? -3 : 0);
-    if (dog.favCounts) dog.favCounts.ball = (dog.favCounts.ball || 0) + 1;
+    if (!(d1 && d1.needs.energy < 20 && st.activeDogIdx === 1)) W.pet.say(wasSleeping ? 'YAWN!' : 'BALL!', 1.5);
+    var eDelta = d0.needs.energy > 15 ? -8 : -3;
+    if (d0.favCounts) d0.favCounts.ball = (d0.favCounts.ball || 0) + 1;
     if (W.care) W.care.recordEvent('ball');
-    W.state.applyDelta({ fun: 22, energy: eDelta, love: 6 });
-    W.state.addLog((wasSleeping ? 'Wake & Fetch ' : (tired ? 'Sleepy Fetch ' : 'Fetch ')) + (side < 0 ? 'Left' : 'Right') + ' (+22 Fun, ' + eDelta + ' Energy)');
+    W.state.applyDelta({ fun: 22, energy: eDelta, love: 6 }, 0);
+    W.state.addLog((wasSleeping ? 'Wake & Fetch ' : 'Fetch ') + (side < 0 ? 'Left' : 'Right') + ' (+22 Fun, ' + eDelta + ' Energy)');
     if (W.audio) W.audio.play('ball');
   }
 
@@ -7418,6 +7715,7 @@ window.WUFFLET = window.WUFFLET || {};
     var pet = W.pet.data, st = W.state.get(), dog = W.state.activeDog();
     if (dog.health === 'DECEASED') return;
     touchInteract(dog, st);
+    if (isOverfed(dog)) { rejectOverfed(dog, st.activeDogIdx); return; }
     if (W.quirks && W.quirks.handleOwnerInterrupt('pet')) return;
     if (st.mood === 'SLEEPING') {
       W.state.applyDelta({ love: 5 }); W.pet.spawn('heart', 18, 53, 0, -8, 1.4);
@@ -7427,11 +7725,16 @@ window.WUFFLET = window.WUFFLET || {};
     forgiveSulk(); stopSeqs();
     if (W.pairPlay) W.pairPlay.checkJealousyBonus(st.activeDogIdx, st);
     if (W.traits) W.traits.onEvent(dog, 'pet', st);
-    if (!(W.care && W.care.checkFastBrush())) { W.state.applyDelta({ love: 20, fun: 5 }); W.state.addLog('Pet ' + dog.name + ' -> Belly Rub (+20 Love)'); }
+    var brushed = !!(W.care && W.care.checkFastBrush());
+    if (!brushed) { W.state.applyDelta({ love: 20, fun: 5 }); W.state.addLog('Pet ' + dog.name + ' -> Belly Rub (+20 Love)'); }
     if (W.care) W.care.recordEvent('heart');
     if (st.dogs.length > 1 && W.pairPlay && W.pairPlay.start('jealousy', st.activeDogIdx, false)) { if (W.audio) W.audio.play('pet'); return; }
     var target = (st.activeDogIdx === 1 && W.dog2) ? W.dog2.actor : pet;
     target.action = 'pet'; target.actionTimer = 2.8;
+    if (!brushed) {
+      var pLine = PET_LINES[Math.floor(Math.random() * PET_LINES.length)];
+      if (st.activeDogIdx === 1 && W.dog2) W.dog2.say(pLine, 2.6); else W.pet.say(pLine, 2.6);
+    }
     for (var i = 0; i < 3; i++) W.pet.spawn('heart', target.x + 6 + i * 6, target.y - 1, (i - 1) * 4, -12 - i * 2, 1.5 + i * 0.2);
     if (W.audio) W.audio.play('pet');
   }
@@ -7440,19 +7743,12 @@ window.WUFFLET = window.WUFFLET || {};
     var pet = W.pet.data, st = W.state.get(), dog = W.state.activeDog();
     if (dog.health === 'DECEASED') return;
     touchInteract(dog, st);
-    W.pet.clearActiveSeq(); if (W.pairPlay) W.pairPlay.clear(); pet.queuedBall = null;
+    if (isOverfed(dog)) { rejectOverfed(dog, st.activeDogIdx); return; }
+    if (st.mood === 'SLEEPING' || st.idleNap) { if (W.nap) W.nap.wakeAndGreet(); return; }
+    stopSeqs();
     if (W.traits) W.traits.onEvent(dog, 'call', st);
-    if (st.mood === 'SLEEPING') {
-      st.wakeOverrideSec = 600; pet.sleepState = 'out';
-      if (W.dog2) W.dog2.actor.sleepState = 'out';
-      W.state.applyDelta({ love: 5 });
-      pet.x = 20; pet.y = 62; pet.dir = 1; pet.action = 'stretch'; pet.actionTimer = 2.4;
-      W.pet.say('YAWN!', 2.2); W.state.addLog('Long-Press -> Gentle wake (+5 Love)');
-      if (W.audio) W.audio.play('greet');
-      return;
-    }
-    pet.action = 'call'; pet.actionTimer = 3.5; pet.tx = 34; pet.ty = 62; pet.perkTimer = 1.2;
-    W.pet.say(W.traits ? W.traits.pickSpeech(dog, W.state.getGreetingText()) : W.state.getGreetingText(), 3.5);
+    pet.action = 'call'; pet.actionTimer = 3.6; pet.tx = 34; pet.ty = 62; pet.perkTimer = 1.2;
+    W.pet.say(W.traits ? W.traits.pickSpeech(dog, W.state.getGreetingText()) : W.state.getGreetingText(), 3.6);
     W.state.applyDelta({ love: 10 }); W.state.addLog('Long-Press -> Call Over (+10 Love)');
     if (W.audio) W.audio.play('greet');
   }
@@ -7461,13 +7757,14 @@ window.WUFFLET = window.WUFFLET || {};
     var pet = W.pet.data, st = W.state.get(), dog = W.state.activeDog();
     if (dog.health === 'DECEASED') return;
     touchInteract(dog, st);
+    if (isOverfed(dog)) { rejectOverfed(dog, st.activeDogIdx); return; }
     if (pet.action === 'bath' && W.care && W.care.shakeOffBath()) return;
-    W.pet.clearActiveSeq(); if (W.pairPlay) W.pairPlay.clear(); pet.queuedBall = null;
+    stopSeqs();
     if (st.mood === 'SLEEPING') {
       st.wakeOverrideSec = 120; pet.sleepState = 'out';
       W.state.applyDelta({ energy: -10 }); pet.x = 24; pet.y = 62; pet.action = 'call'; pet.actionTimer = 2.0;
       W.pet.say('!?', 2.2); W.state.addLog('Shake -> Startled wake (-10 Energy)');
-      if (W.audio) W.audio.play('greet');
+      if (W.audio) W.audio.play('bark');
       return;
     }
     if (W.traits) W.traits.onEvent(dog, 'zoomies', st);
@@ -7481,9 +7778,11 @@ window.WUFFLET = window.WUFFLET || {};
     var pet = W.pet.data, st = W.state.get(), dog = W.state.activeDog();
     if (dog.health === 'DECEASED') return;
     touchInteract(dog, st);
+    if (isOverfed(dog)) { rejectOverfed(dog, st.activeDogIdx); return; }
     if (W.quirks && W.quirks.handleOwnerInterrupt('shoo')) return;
+    if (pet.action === 'walk' && pet.walk && W.walk && W.walk.nudgeSteer) { W.walk.nudgeSteer(dir); return; }
     if (st.mood === 'SLEEPING') { W.pet.say('ZZZ', 1.4); W.state.addLog('Tilt -> Curled tighter'); return; }
-    W.pet.clearActiveSeq(); if (W.pairPlay) W.pairPlay.clear(); pet.queuedBall = null;
+    stopSeqs();
     var now = Date.now();
     st.tiltTimes = st.tiltTimes.filter(function (ts) { return now - ts < 30000; });
     st.tiltTimes.push(now);
@@ -7501,22 +7800,25 @@ window.WUFFLET = window.WUFFLET || {};
   function actApproach() {
     var pet = W.pet.data, st = W.state.get(), dog = W.state.activeDog();
     if (dog.health === 'DECEASED') return;
+    if (isOverfed(dog)) { rejectOverfed(dog, st.activeDogIdx); return; }
+    if (st.mood === 'SLEEPING' || st.idleNap) { if (W.nap) W.nap.wakeAndGreet(); return; }
     var awayMs = st.simNow - (st.awaySince || st.lastActiveAt || st.simNow);
-    st.awaySince = 0;
-    touchInteract(dog, st);
-    if (st.mood === 'SLEEPING') { W.pet.say('SO LATE..', 3.0); W.state.addLog('Approach -> Sleepy blink'); return; }
-    W.pet.clearActiveSeq(); if (W.pairPlay) W.pairPlay.clear(); pet.queuedBall = null;
+    st.awaySince = 0; touchInteract(dog, st); stopSeqs();
     if (W.traits) W.traits.onEvent(dog, 'greet', st);
-    W.state.markDailyGreet();
-    W.state.applyDelta({ love: 8 });
+    W.state.markDailyGreet(); W.state.applyDelta({ love: 8 });
     if (awayMs >= 2 * 3600000 && W.quirks && dog.health === 'FINE') {
       W.quirks.start('welcome_burst', true);
       if (W.audio) W.audio.play('greet');
       return;
     }
-    pet.action = 'greet'; pet.actionTimer = 3.5; pet.tx = 34; pet.ty = 62;
-    W.pet.say(W.state.getGreetingText(), 3.5);
-    W.state.addLog('Approach -> ' + W.state.getGreetingText() + ' (+8 Love)');
+    pet.action = 'greet'; pet.actionTimer = 4.2; pet.tx = st.dogs.length > 1 ? 24 : 34; pet.ty = 62;
+    if (W.dog2 && st.dogs.length > 1 && st.dogs[1].health !== 'DECEASED' && !isOverfed(st.dogs[1])) {
+      W.dog2.actor.action = 'greet'; W.dog2.actor.actionTimer = 3.8; W.dog2.actor.tx = 54;
+    }
+    var greet = W.state.getGreetingText();
+    W.pet.say(greet, 4.2);
+    W.pet.spawn('heart', pet.x + 12, pet.y - 2, 0, -11, 1.3);
+    W.state.addLog('Approach -> ' + greet + ' (+8 Love)');
     if (W.audio) W.audio.play('greet');
   }
 
@@ -7524,8 +7826,9 @@ window.WUFFLET = window.WUFFLET || {};
     var st = W.state.get(), dog = W.state.activeDog();
     if (dog.health === 'DECEASED') return;
     touchInteract(dog, st);
+    if (isOverfed(dog)) { rejectOverfed(dog, st.activeDogIdx); return; }
+    if (dog.needs.energy < 20) { stopSeqs(); flopTired(W.pet.data, dog, 0, true); if (W.audio) W.audio.play('sleep'); return; }
     if (st.dogs.length > 1 && W.pairPlay && W.pairPlay.start('tug', null, true)) return;
-    // Solo rope tug play
     if (st.mood === 'SLEEPING') st.wakeOverrideSec = Math.max(st.wakeOverrideSec, 180);
     W.pet.clearActiveSeq();
     W.pet.data.action = 'quirk'; W.pet.data.actionTimer = 2.6;
@@ -7533,19 +7836,17 @@ window.WUFFLET = window.WUFFLET || {};
     dog.favCounts.rope = (dog.favCounts.rope || 0) + 1;
     if (W.traits) W.traits.onEvent(dog, 'tug', st);
     W.state.applyDelta({ fun: 16, energy: -6 });
-    W.pet.say('TUG!!', 2.2);
-    W.state.addLog('Rope tug solo (+16 Fun)');
-    if (W.audio) W.audio.play('ball');
+    W.pet.say('TUG!!', 2.2); W.state.addLog('Rope tug solo (+16 Fun)');
+    if (W.audio) W.audio.play('yap');
   }
 
   function actGlassTap() {
-    var pet = W.pet.data;
-    if (W.state.activeDog().health === 'DECEASED') return;
+    var pet = W.pet.data, dog = W.state.activeDog();
+    if (dog.health === 'DECEASED') return;
+    if (isOverfed(dog)) { rejectOverfed(dog, W.state.get().activeDogIdx); return; }
     if (W.quirks && W.quirks.handleOwnerInterrupt('tap')) return;
     if (pet.action === 'walk' && W.care) { W.care.startWalk(); return; }
-    if (W.state.get().mood === 'SLEEPING') return;
-    pet.perkTimer = 1.0;
-    if (pet.action === 'idle') { pet.action = 'look'; pet.actionTimer = 1.2; }
+    actApproach();
   }
 
   W.pet.startBootGreeting = startBootGreeting; W.pet.feed = actFeed;
@@ -7684,6 +7985,17 @@ window.WUFFLET = window.WUFFLET || {};
       var qp = W.quirks.resolvePose(actor, t);
       if (qp) return qp;
     }
+    if (actor.action === 'tired_flop') {
+      return { name: (Math.floor(t * 2.6) % 2) ? 'roll2' : 'roll1', front: false, moving: false };
+    }
+    if (dog.overfedSec > 30 || actor.action === 'overfed') {
+      return { name: 'sit', front: false, moving: false, puffed: true };
+    }
+    if (actor.action === 'wake_greet' && actor.wakeGreet) {
+      if (actor.wakeGreet.phase === 'stretch') return { name: 'stretch', front: false, moving: false };
+      if (actor.wakeGreet.phase === 'run') return { name: runFrame(t, 12), front: false, moving: true };
+      return { name: 'front', front: true, moving: false };
+    }
     if (actor.action === 'fetch' && actor.fetch) {
       var fp = actor.fetch.phase;
       if (fp === 'wake') return { name: 'stretch', front: false, moving: false };
@@ -7729,12 +8041,13 @@ window.WUFFLET = window.WUFFLET || {};
     return { name: wAlt ? 'idle2' : 'idle', front: false, moving: false };
   }
 
-  function drawDogFrame(ctx, bank, name, ix, iy, flipX, scale) {
+  function drawDogFrame(ctx, bank, name, ix, iy, flipX, scaleX, scaleY) {
     var cached = bank && bank.canvases && bank.canvases[name];
+    var sx = scaleX || 1, sy = scaleY || sx;
     ctx.save();
-    if (scale && scale !== 1) {
+    if (sx !== 1 || sy !== 1) {
       ctx.translate(ix + 14, iy + 22);
-      ctx.scale(scale, scale);
+      ctx.scale(sx, sy);
       ctx.translate(-(ix + 14), -(iy + 22));
     }
     if (cached) {
@@ -7748,6 +8061,20 @@ window.WUFFLET = window.WUFFLET || {};
     ctx.restore();
   }
 
+  function drawPuffedBelly(ctx, bank, pal, ix, iy, flipX, t) {
+    var breath = Math.floor(t * 2.2) % 2;
+    var bx = flipX ? (ix + 5) : (ix + 13);
+    var by = iy + 13;
+    var outline = (bank && bank.overrides && bank.overrides.D) || pal.NIGHT;
+    var fill = (bank && bank.overrides && bank.overrides.W) || pal.WHITE;
+    ctx.fillStyle = outline;
+    ctx.fillRect(bx - 1, by + 1, 11 + breath, 6);
+    ctx.fillRect(bx, by, 9 + breath, 8);
+    ctx.fillStyle = fill;
+    ctx.fillRect(bx, by + 1, 9 + breath, 6);
+    ctx.fillRect(bx + 1, by + 2, 7 + breath, 4);
+  }
+
   function drawActor(ctx, actor, dog, dogIdx, t, st, w, phase, isFloat) {
     if (!dog || dog.health === 'DECEASED') return;
     var pal = W.activePal ? W.activePal() : P;
@@ -7756,6 +8083,9 @@ window.WUFFLET = window.WUFFLET || {};
     var flipX = (!pose.front && pose.name !== 'back1' && pose.name !== 'back2' && actor.dir < 0);
     var stage = W.state.getGrowthStage(dog);
     var scale = (stage === 'puppy') ? 0.85 : 1;
+    var isPuffed = !!(pose.puffed || dog.overfedSec > 30);
+    var sx = isPuffed ? scale * 1.25 : scale;
+    var sy = isPuffed ? scale * 1.15 : scale;
     var pupBounce = (stage === 'puppy' && pose.moving) ? Math.round(Math.abs(Math.sin(t * 10)) * 2) : 0;
     var ix = Math.round(actor.x);
     var iy = Math.round(actor.y) - pupBounce - (actor.perkTimer > 0 && Math.floor(t * 12) % 2 ? 1 : 0);
@@ -7763,7 +8093,7 @@ window.WUFFLET = window.WUFFLET || {};
 
     if (st.mood !== 'SLEEPING') {
       ctx.fillStyle = isFloat ? '#1D6B3D' : P.NIGHT;
-      ctx.fillRect(ix + 5, dogIdx === 1 ? 81 : 83, Math.round(18 * scale), 2);
+      ctx.fillRect(ix + (isPuffed ? 2 : 5), dogIdx === 1 ? 81 : 83, Math.round((isPuffed ? 24 : 18) * scale), 2);
     }
 
     if (pose.front) {
@@ -7774,7 +8104,8 @@ window.WUFFLET = window.WUFFLET || {};
       ctx.fillRect(tx, iy + 13, 2, 2); ctx.fillRect(tx + (wag ? 1 : 0), iy + 11, 2, 2);
     }
 
-    drawDogFrame(ctx, bank, pose.name, ix, iy, flipX, scale);
+    drawDogFrame(ctx, bank, pose.name, ix, iy, flipX, sx, sy);
+    if (isPuffed) drawPuffedBelly(ctx, bank, pal, ix, iy, flipX, t);
 
     // Senior grey muzzle overlay
     if (stage === 'senior' && !pose.front && pose.name !== 'sleep' && pose.name !== 'back1' && pose.name !== 'back2') {
@@ -7798,7 +8129,7 @@ window.WUFFLET = window.WUFFLET || {};
       pose.name === 'eat1' || pose.name === 'eat2' || pose.name === 'grab' ||
       pose.name === 'sick_lie1' || pose.name === 'sick_lie2' || pose.name === 'lie' ||
       pose.name === 'back1' || pose.name === 'back2');
-    if (!hideFit && scale === 1 && dog.breed === 'charlie') {
+    if (!hideFit && !isPuffed && scale === 1 && dog.breed === 'charlie') {
       var O = W.SPRITES.outfit;
       if (outfit === 'raincoat') W.drawSprite(ctx, pose.front ? O.coatFront : O.coatSide, ix, iy + (pose.front ? 12 : 11), flipX);
       else if (outfit === 'scarf') W.drawSprite(ctx, pose.front ? O.scarfFront : O.scarfSide, ix, iy + (pose.front ? 11 : 10), flipX);
@@ -7818,6 +8149,9 @@ window.WUFFLET = window.WUFFLET || {};
       var my = (pose.name === 'grab') ? (iy + 14) : (iy + 8 + bob);
       W.drawSprite(ctx, W.SPRITES.props.ball, flipX ? (ix - 1) : (ix + 22), my, false);
     }
+    if (dogIdx === 1 && actor.ballInMouth) {
+      W.drawSprite(ctx, W.SPRITES.props.ball, flipX ? (ix - 1) : (ix + 22), iy + 9, false);
+    }
   }
 
   function drawPet(ctx, t, st, w, phase) {
@@ -7833,7 +8167,7 @@ window.WUFFLET = window.WUFFLET || {};
 
     // Sleep INSIDE doghouse: 1 head or BOTH heads peeking out side by side!
     var sleepingIn = (st.mood === 'SLEEPING' && pet.sleepState === 'inside' &&
-      pet.action !== 'fetch' && pet.action !== 'med' && pet.action !== 'bath' && pet.action !== 'vet' && pet.action !== 'pair');
+      pet.action !== 'fetch' && pet.action !== 'med' && pet.action !== 'bath' && pet.action !== 'vet' && pet.action !== 'pair' && pet.action !== 'wake_greet');
     if (sleepingIn) {
       if (d1 && d1.health !== 'DECEASED' && W.dog2) {
         W.dog2.drawDualPeekSleep(ctx, d0, d1, t, isFloat);
@@ -7875,6 +8209,9 @@ window.WUFFLET = window.WUFFLET || {};
     }
     if (pet.bone) W.drawSprite(ctx, W.SPRITES.props.bone, pet.bone.x - 5, pet.bone.y - 3, false);
     if (pet.ball && !pet.ball.inMouth) W.drawSprite(ctx, W.SPRITES.props.ball, pet.ball.x - 3, pet.ball.y - 4, false);
+    if (d1 && W.dog2 && W.dog2.actor.ball && !W.dog2.actor.ball.inMouth) {
+      W.drawSprite(ctx, W.SPRITES.props.ball, W.dog2.actor.ball.x - 3, W.dog2.actor.ball.y - 4, false);
+    }
     if (pet.droppedBall) {
       ctx.save(); ctx.globalAlpha = pet.droppedBall.alpha;
       ctx.fillStyle = isFloat ? '#1D6B3D' : P.NIGHT; ctx.fillRect(Math.round(pet.droppedBall.x) - 2, 83, 5, 2);
@@ -7894,21 +8231,79 @@ window.WUFFLET = window.WUFFLET || {};
 
 (function (K) {
   var ctx = null;
+  var unlocked = false;
+  var noiseBuf = null;
+  var log = [];
+  var MAX_LOG = 200;
 
-  function ensureCtx() {
-    if (ctx) {
-      if (ctx.state === 'suspended') ctx.resume();
-      return ctx;
-    }
-    var AC = window.AudioContext || window.webkitAudioContext;
-    if (!AC) return null;
-    try { ctx = new AC(); } catch (e) { ctx = null; }
-    return ctx;
+  function getAC() {
+    return window.AudioContext || window.webkitAudioContext || null;
   }
 
-  function tone(freq1, freq2, durMs, delayMs, wave, gainVal) {
-    var ac = ensureCtx();
-    if (!ac) return;
+  function playSilentUnlock(ac) {
+    try {
+      var buf = ac.createBuffer(1, 1, 22050);
+      var src = ac.createBufferSource();
+      src.buffer = buf;
+      src.connect(ac.destination);
+      src.start(0);
+    } catch (e) { /* ignore */ }
+  }
+
+  function ensureCtx(fromGesture) {
+    try {
+      if (!ctx) {
+        var AC = getAC();
+        if (!AC) return null;
+        ctx = new AC();
+      }
+      if (ctx.state === 'suspended' || ctx.state === 'interrupted') {
+        var p = ctx.resume();
+        if (p && typeof p.catch === 'function') p.catch(function () {});
+      }
+      if (fromGesture) {
+        playSilentUnlock(ctx);
+        unlocked = true;
+      }
+      return ctx;
+    } catch (e) {
+      return null;
+    }
+  }
+
+  function onUserGesture() {
+    if (ctx && ctx.state === 'running' && unlocked) return;
+    ensureCtx(true);
+  }
+
+  function bindUnlock() {
+    try {
+      var evts = ['touchend', 'pointerup', 'click', 'keydown'];
+      for (var i = 0; i < evts.length; i++) {
+        document.addEventListener(evts[i], onUserGesture, { capture: true, passive: true });
+      }
+      document.addEventListener('visibilitychange', function () {
+        if (!document.hidden && ctx && (ctx.state === 'suspended' || ctx.state === 'interrupted')) {
+          try {
+            var p = ctx.resume();
+            if (p && typeof p.catch === 'function') p.catch(function () {});
+          } catch (e) { /* ignore */ }
+        }
+      });
+    } catch (e) { /* ignore */ }
+  }
+
+  function getNoiseBuffer(ac) {
+    if (noiseBuf && noiseBuf.sampleRate === ac.sampleRate) return noiseBuf;
+    var len = Math.floor(ac.sampleRate * 0.25);
+    var buf = ac.createBuffer(1, len, ac.sampleRate);
+    var data = buf.getChannelData(0);
+    for (var i = 0; i < len; i++) data[i] = Math.random() * 2 - 1;
+    noiseBuf = buf;
+    return buf;
+  }
+
+  function tone(ac, freq1, freq2, durMs, delayMs, wave, gainVal) {
     var t0 = ac.currentTime + (delayMs || 0) / 1000;
     var dur = (durMs || 80) / 1000;
     var osc = ac.createOscillator();
@@ -7919,7 +8314,7 @@ window.WUFFLET = window.WUFFLET || {};
       osc.frequency.linearRampToValueAtTime(freq2, t0 + dur);
     }
     g.gain.setValueAtTime(0.001, t0);
-    g.gain.linearRampToValueAtTime(gainVal || 0.04, t0 + 0.01);
+    g.gain.linearRampToValueAtTime(gainVal || 0.04, t0 + 0.008);
     g.gain.exponentialRampToValueAtTime(0.001, t0 + dur);
     osc.connect(g);
     g.connect(ac.destination);
@@ -7927,30 +8322,82 @@ window.WUFFLET = window.WUFFLET || {};
     osc.stop(t0 + dur + 0.02);
   }
 
-  function play(cue) {
-    if (K.state.get().muted) return;
-    if (cue === 'feed') {
-      tone(880, 1320, 80, 0, 'triangle', 0.05);
-    } else if (cue === 'ball') {
-      tone(440, 660, 60, 0, 'triangle', 0.045);
-    } else if (cue === 'pet') {
-      tone(523, 523, 60, 0, 'triangle', 0.045);
-      tone(659, 659, 60, 60, 'triangle', 0.045);
-      tone(784, 784, 70, 120, 'triangle', 0.05);
-    } else if (cue === 'greet') {
-      tone(620, 650, 50, 0, 'square', 0.032);
-      tone(740, 790, 70, 90, 'square', 0.035);
-    } else if (cue === 'zoomies') {
-      tone(523, 523, 45, 0, 'square', 0.03);
-      tone(659, 659, 45, 45, 'square', 0.03);
-      tone(784, 784, 45, 90, 'square', 0.03);
-      tone(1046, 1046, 60, 135, 'square', 0.032);
-    } else if (cue === 'sleep') {
-      tone(523, 392, 240, 0, 'triangle', 0.035);
-    }
+  function noise(ac, durMs, delayMs, gainVal, filterFreq) {
+    var t0 = ac.currentTime + (delayMs || 0) / 1000;
+    var dur = (durMs || 40) / 1000;
+    var src = ac.createBufferSource();
+    src.buffer = getNoiseBuffer(ac);
+    var flt = ac.createBiquadFilter();
+    flt.type = 'bandpass';
+    flt.frequency.setValueAtTime(filterFreq || 1800, t0);
+    flt.Q.setValueAtTime(1.2, t0);
+    var g = ac.createGain();
+    g.gain.setValueAtTime(0.001, t0);
+    g.gain.linearRampToValueAtTime(gainVal || 0.05, t0 + 0.005);
+    g.gain.exponentialRampToValueAtTime(0.001, t0 + dur);
+    src.connect(flt);
+    flt.connect(g);
+    g.connect(ac.destination);
+    src.start(t0);
+    src.stop(t0 + dur + 0.02);
   }
 
-  K.audio = { play: play, unlock: ensureCtx };
+  function play(cue) {
+    try {
+      if (K.state && K.state.get && K.state.get().muted) return;
+      var ac = ensureCtx(false);
+      var stateStr = ac ? ac.state : 'unavailable';
+      log.push({ cue: cue, t: Date.now(), ctxState: stateStr });
+      if (log.length > MAX_LOG) log.shift();
+      if (!ac) return;
+
+      if (cue === 'bark') {
+        tone(ac, 260, 185, 65, 0, 'square', 0.045);
+        tone(ac, 350, 210, 85, 78, 'square', 0.048);
+      } else if (cue === 'yap') {
+        tone(ac, 590, 780, 42, 0, 'square', 0.036);
+        tone(ac, 680, 510, 48, 50, 'square', 0.034);
+      } else if (cue === 'sneeze') {
+        noise(ac, 95, 0, 0.065, 2400);
+        tone(ac, 840, 240, 125, 28, 'triangle', 0.048);
+      } else if (cue === 'crunch') {
+        noise(ac, 24, 0, 0.055, 1900);
+        noise(ac, 24, 75, 0.052, 2200);
+        noise(ac, 26, 150, 0.058, 1750);
+        noise(ac, 24, 230, 0.048, 2100);
+      } else if (cue === 'bounce') {
+        tone(ac, 620, 260, 75, 0, 'triangle', 0.05);
+        tone(ac, 450, 220, 55, 92, 'triangle', 0.036);
+      } else if (cue === 'greet') {
+        tone(ac, 587, 659, 65, 0, 'square', 0.034);
+        tone(ac, 784, 988, 95, 80, 'square', 0.038);
+      } else if (cue === 'feed') {
+        tone(ac, 880, 1320, 80, 0, 'triangle', 0.05);
+      } else if (cue === 'ball') {
+        tone(ac, 440, 660, 60, 0, 'triangle', 0.045);
+      } else if (cue === 'pet') {
+        tone(ac, 523, 523, 60, 0, 'triangle', 0.045);
+        tone(ac, 659, 659, 60, 60, 'triangle', 0.045);
+        tone(ac, 784, 784, 70, 120, 'triangle', 0.05);
+      } else if (cue === 'zoomies') {
+        tone(ac, 523, 523, 45, 0, 'square', 0.03);
+        tone(ac, 659, 659, 45, 45, 'square', 0.03);
+        tone(ac, 784, 784, 45, 90, 'square', 0.03);
+        tone(ac, 1046, 1046, 60, 135, 'square', 0.032);
+      } else if (cue === 'sleep') {
+        tone(ac, 523, 392, 240, 0, 'triangle', 0.035);
+      }
+    } catch (e) { /* never throw if audio is unavailable */ }
+  }
+
+  bindUnlock();
+
+  K.audio = {
+    play: play,
+    unlock: function () { return ensureCtx(true); },
+    getState: function () { return ctx ? ctx.state : 'uninitialized'; },
+    log: log
+  };
 })(window.WUFFLET);
 
 </script>
@@ -8003,7 +8450,9 @@ window.WUFFLET = window.WUFFLET || {};
   }
 
   function dispatch(action) {
+    if (K.nap && K.nap.wasJustWoken && K.nap.wasJustWoken()) return;
     var st = K.state.get();
+    st.idleSec = 0;
     if (action === 'feed') K.pet.feed();
     else if (action === 'med' && K.care) K.care.giveMedicine();
     else if (action === 'bath' && K.care) K.care.startBath();
@@ -8015,6 +8464,7 @@ window.WUFFLET = window.WUFFLET || {};
     else if (action === 'pet') K.pet.pet();
     else if (action === 'brush' && K.care && K.care.brushNow) K.care.brushNow();
     else if (action === 'call') K.pet.callOver();
+    else if (action === 'greet') K.pet.approach();
     else if (action === 'shake') { triggerCubeShake(); K.pet.shake(); }
     else if (action === 'tiltL') { triggerCubeTilt(-1); K.pet.tilt(-1); }
     else if (action === 'tiltR') { triggerCubeTilt(1); K.pet.tilt(1); }
@@ -8041,6 +8491,7 @@ window.WUFFLET = window.WUFFLET || {};
         var cancelledTour = false;
         el.addEventListener('pointerdown', function (ev) {
           ev.preventDefault();
+          if (K.nap && K.nap.wasJustWoken && K.nap.wasJustWoken()) { cancelledTour = true; return; }
           if (K.tour && K.tour.isActive()) {
             cancelledTour = true;
             K.tour.stop();
@@ -8048,6 +8499,7 @@ window.WUFFLET = window.WUFFLET || {};
           }
           cancelledTour = false;
           el.classList.add('active');
+          setTimeout(clearActive, 220);
           if (name === 'top') {
             topDownAt = Date.now();
             topHoldFired = false;
@@ -8107,6 +8559,7 @@ window.WUFFLET = window.WUFFLET || {};
         if (name === 'center') {
           el.addEventListener('pointerenter', function () {
             var st = K.state.get();
+            if (st.idleNap && K.nap) { K.nap.wakeAndGreet(); return; }
             if (!st.present) {
               st.present = true;
               K.pet.approach();
@@ -8231,6 +8684,7 @@ window.WUFFLET = window.WUFFLET || {};
         if (shakePeaks.length >= SHAKE_PEAKS && (now - lastShakeAt >= SHAKE_DEBOUNCE_MS)) {
           shakePeaks = [];
           lastShakeAt = now;
+          if (K.nap && K.nap.noteActivity(true)) return true;
           if (K.input) K.input.dispatch('shake');
           return true;
         }
@@ -8291,6 +8745,7 @@ window.WUFFLET = window.WUFFLET || {};
       if (dir !== tiltActiveDir && (now - lastTiltAt >= TILT_DEBOUNCE_MS)) {
         tiltActiveDir = dir;
         lastTiltAt = now;
+        if (K.nap && K.nap.noteActivity(true)) return;
         if (K.input) K.input.dispatch(dir < 0 ? 'tiltL' : 'tiltR');
       }
     }
@@ -9265,8 +9720,9 @@ window.WUFFLET = window.WUFFLET || {};
     'Tap the top to feed',
     'Tap a side to throw the ball',
     'Double-tap the top to pet',
-    'Shake to dry off or zoomies',
-    'Tilt to steer a walk'
+    'Wave to wake',
+    'Tilt to steer a walk',
+    'Shake to dry off or zoomies'
   ];
 
   var hintIdx = 0;
@@ -9308,6 +9764,11 @@ window.WUFFLET = window.WUFFLET || {};
   function refreshHint() {
     if (!els.hint) return;
     if (K.tour && K.tour.isActive && K.tour.isActive()) return;
+    var st = K.state ? K.state.get() : null;
+    if (st && st.idleNap) {
+      els.hint.textContent = 'Wave to wake';
+      return;
+    }
     els.hint.textContent = HINTS[hintIdx % HINTS.length];
   }
 
@@ -9349,9 +9810,25 @@ window.WUFFLET = window.WUFFLET || {};
       hidePlayPicker();
       if (K.input) K.input.dispatch('pet');
     });
+    if (els.btnWalk) els.btnWalk.addEventListener('click', function () {
+      hidePlayPicker();
+      if (K.input) K.input.dispatch('walk');
+    });
+    if (els.btnGreet) els.btnGreet.addEventListener('click', function () {
+      hidePlayPicker();
+      if (K.input) K.input.dispatch('greet');
+    });
     if (els.btnMore) els.btnMore.addEventListener('click', function () {
       openSheet();
     });
+    if (els.walkSteer) {
+      els.walkSteer.addEventListener('click', function (ev) {
+        var b = ev.target.closest('button[data-steer]');
+        if (!b) return;
+        var dir = parseInt(b.getAttribute('data-steer'), 10) || 1;
+        if (K.input) K.input.dispatch(dir < 0 ? 'tiltL' : 'tiltR');
+      });
+    }
 
     if (els.btnPlay) {
       els.btnPlay.addEventListener('pointerdown', function () {
@@ -9413,10 +9890,17 @@ window.WUFFLET = window.WUFFLET || {};
   }
 
   function syncPrimaryFeed() {
-    if (!els.btnFeed || !K.state) return;
+    if (!K.state) return;
     var dog = K.state.activeDog();
-    var needsMed = dog && (dog.health === 'SICK' || dog.health === 'CRITICAL') && !(dog.cureTimer > 0);
-    els.btnFeed.textContent = needsMed ? 'Medicine' : 'Feed';
+    if (els.btnFeed) {
+      var needsMed = dog && (dog.health === 'SICK' || dog.health === 'CRITICAL') && !(dog.cureTimer > 0);
+      els.btnFeed.textContent = needsMed ? 'Medicine' : 'Feed';
+    }
+    if (els.walkSteer) {
+      var walking = !!(K.walk && K.walk.isActive && K.walk.isActive());
+      els.walkSteer.hidden = !walking;
+    }
+    refreshHint();
   }
 
   function init() {
@@ -9427,8 +9911,11 @@ window.WUFFLET = window.WUFFLET || {};
     els.btnFeed = document.getElementById('btnPrimaryFeed');
     els.btnPlay = document.getElementById('btnPrimaryPlay');
     els.btnPet = document.getElementById('btnPrimaryPet');
+    els.btnWalk = document.getElementById('btnPrimaryWalk');
+    els.btnGreet = document.getElementById('btnPrimaryGreet');
     els.btnMore = document.getElementById('btnPrimaryMore');
     els.playPicker = document.getElementById('playSidePicker');
+    els.walkSteer = document.getElementById('walkSteerBar');
     els.hint = document.getElementById('sensorHint');
 
     bindPrimaryBar();
@@ -9468,10 +9955,13 @@ window.WUFFLET = window.WUFFLET || {};
     if (dog.health === 'SICK') return { dot: 'danger', text: 'Sick: give medicine' };
     if (dog.health === 'VERY_WEAK') return { dot: 'warn', text: nm + ' is very weak — feed soon' };
     if (dog.health === 'WEAK') return { dot: 'warn', text: nm + ' feels weak — feed soon' };
+    if (dog.overfedSec > 30) return { dot: 'warn', text: nm + ' is too full' };
+    if (dog.overfedSec > 0) return { dot: 'ok', text: nm + ' is digesting' };
     if (dog.health === 'HUNGRY' || st.mood === 'HUNGRY') return { dot: 'warn', text: nm + ' is hungry' };
-    if (st.mood === 'SLEEPING') return { dot: 'ok', text: nm + ' is sleeping' };
+    if (st.mood === 'SLEEPING') return { dot: 'ok', text: nm + (st.idleNap ? ' is napping' : ' is sleeping') };
     if (st.mood === 'ZOOMIES') return { dot: 'ok', text: nm + ' has the zoomies' };
     if (st.mood === 'SULKING') return { dot: 'warn', text: nm + ' is sulking' };
+    if (dog.needs && dog.needs.energy < 20) return { dot: 'warn', text: nm + ' is tired' };
     if (st.mood === 'DROWSY') return { dot: 'warn', text: nm + ' is sleepy' };
     if (st.mood === 'BORED') return { dot: 'warn', text: nm + ' wants to play' };
     if (st.mood === 'LONELY') return { dot: 'warn', text: nm + ' misses you' };
@@ -9525,11 +10015,14 @@ window.WUFFLET = window.WUFFLET || {};
         K.input.dispatch(this.getAttribute('data-act'));
       });
     }
-    if (els.btnMute) els.btnMute.addEventListener('click', function () {
-      var st = K.state.get(); st.muted = !st.muted;
-      if (!st.muted && K.audio) { K.audio.unlock(); K.audio.play('pet'); }
+    function toggleSound() {
+      var st = K.state.get(); st.muted = !st.muted; st.soundMigrated = true;
+      K.state.save();
+      if (!st.muted && K.audio) { K.audio.unlock(); K.audio.play('greet'); }
       sync();
-    });
+    }
+    if (els.btnMute) els.btnMute.addEventListener('click', toggleSound);
+    if (els.btnSoundTop) els.btnSoundTop.addEventListener('click', toggleSound);
     if (els.chkAutoWeather) els.chkAutoWeather.addEventListener('change', function () { K.weather.setAuto(this.checked, sync); sync(); });
     if (els.selCondition) els.selCondition.addEventListener('change', function () { K.weather.setManual(this.value); sync(); });
     if (els.rngTemp) els.rngTemp.addEventListener('input', function () { K.weather.setManual(undefined, Number(this.value)); sync(); });
@@ -9581,6 +10074,16 @@ window.WUFFLET = window.WUFFLET || {};
     if (els.topDogName) els.topDogName.textContent = dog.name;
     if (els.statusLine) els.statusLine.textContent = info.text;
     if (els.statusDot) els.statusDot.className = 'status-dot dot-' + info.dot;
+    if (els.mealsCount) els.mealsCount.textContent = 'Meals ' + (dog.mealsToday || 0) + '/2';
+    if (els.btnSoundTop) {
+      els.btnSoundTop.setAttribute('aria-label', st.muted ? 'Sound off' : 'Sound on');
+      els.btnSoundTop.setAttribute('aria-pressed', st.muted ? 'false' : 'true');
+      els.btnSoundTop.classList.toggle('is-muted', !!st.muted);
+      var icoOn = els.btnSoundTop.querySelector('.ico-sound-on');
+      var icoOff = els.btnSoundTop.querySelector('.ico-sound-off');
+      if (icoOn) icoOn.hidden = !!st.muted;
+      if (icoOff) icoOff.hidden = !st.muted;
+    }
 
     if (els.btnMute) { els.btnMute.textContent = st.muted ? 'Muted' : 'Sound on'; els.btnMute.setAttribute('aria-pressed', st.muted ? 'false' : 'true'); }
     if (els.settingsSummary) {
@@ -9639,7 +10142,7 @@ window.WUFFLET = window.WUFFLET || {};
 
   function init() {
     var ids = [
-      'topDogName', 'statusLine', 'statusDot', 'settingsSummary', 'btnMute', 'btnPortal',
+      'topDogName', 'statusLine', 'statusDot', 'mealsCount', 'btnSoundTop', 'settingsSummary', 'btnMute', 'btnPortal',
       'btnPresence', 'btnBath', 'btnShakeOff', 'chkAutoWeather', 'selCondition', 'rngTemp',
       'lblTemp', 'chkWindy', 'weatherSummary', 'weatherNote', 'chkLiveClock', 'rngTime',
       'lblTime', 'timeSummary', 'warpGroup', 'needsList', 'stateSummary', 'eventLog',
@@ -10054,12 +10557,19 @@ window.WUFFLET = window.WUFFLET || {};
 
     var tid = setTimeout(function () {
       var stNow = W.state.get();
+      stNow.idleSec = 0;
+      var wasIdleNap = !!stNow.idleNap;
       var prevIdx = stNow.activeDogIdx;
       var targetLabel = '';
-      if (targetMode === 'both' && stNow.dogs.length > 1) {
+      if (wasIdleNap && W.nap && action !== 'feed' && action !== 'ballL' && action !== 'ballR') {
+        targetLabel = (targetMode === 'both' && stNow.dogs.length > 1) ? 'both dogs' : W.state.activeDog().name;
+        W.nap.wakeAndGreet();
+      } else if (targetMode === 'both' && stNow.dogs.length > 1) {
+        if (wasIdleNap) { stNow.idleNap = false; W.state.evaluateMood(); }
         targetLabel = 'both dogs';
         applyBothHelper(action, stNow);
       } else {
+        if (wasIdleNap) { stNow.idleNap = false; W.state.evaluateMood(); }
         if (targetMode === '0' || targetMode === '1') {
           var idx = parseInt(targetMode, 10);
           if (stNow.dogs[idx]) { stNow.activeDogIdx = idx; W.state.activeDog(); }
@@ -10626,13 +11136,15 @@ window.WUFFLET = window.WUFFLET || {};
     if (els.dogTitle) els.dogTitle.textContent = dog.name;
     if (els.statusDot) els.statusDot.className = 'status-dot dot-' + info.dot;
     if (els.statusLine) els.statusLine.textContent = info.text;
+    if (els.phMealsCount) els.phMealsCount.textContent = 'Meals ' + (dog.mealsToday || 0) + '/2';
     if (els.happyLine) {
       var vacSuffix = st.vacationMode ? ' · 0.25x vacation' : '';
       els.happyLine.textContent = W.state.getHappiness(dog) + '% happy' + vacSuffix;
     }
     if (els.mealTxt) {
       var hrs = dog.hoursSinceMeal || 0;
-      els.mealTxt.textContent = hrs < 0.2 ? 'Just fed' : (hrs.toFixed(1) + 'h since meal');
+      var mStr = 'Meals ' + (dog.mealsToday || 0) + '/2';
+      els.mealTxt.textContent = mStr + ' · ' + (hrs < 0.2 ? 'Just fed' : (hrs.toFixed(1) + 'h since meal'));
     }
     if (els.metaSub) {
       var dom = dog.dominantTrait || 'Balanced';
@@ -10701,7 +11213,7 @@ window.WUFFLET = window.WUFFLET || {};
     var map = {
       viewSeg: 'viewSeg', btnPhoneCta: 'btnPhoneCta', btnPhoneClose: 'btnPhoneClose',
       phoneSummary: 'phoneSummary', dogTitle: 'phDogTitle', statusDot: 'phStatusDot',
-      statusLine: 'phStatusLine', happyLine: 'phHappyLine', mealTxt: 'phMealTxt',
+      statusLine: 'phStatusLine', phMealsCount: 'phMealsCount', happyLine: 'phHappyLine', mealTxt: 'phMealTxt',
       metaSub: 'phMetaSub', dogSeg: 'phDogSeg', mirrorLive: 'phMirrorLive', alertBadge: 'phAlertBadge'
     };
     els.studio = document.querySelector('.studio');
@@ -10781,6 +11293,8 @@ window.WUFFLET = window.WUFFLET || {};
   function jumpHours(totalHours) {
     var st = K.state.get();
     st.liveClock = false;
+    st.idleNap = false;
+    st.idleSec = 0;
     var rem = totalHours;
     while (rem > 0.0001) {
       var stepH = Math.min(1.0, rem);
@@ -11136,6 +11650,249 @@ window.WUFFLET = window.WUFFLET || {};
 
 </script>
   <script>
+/* js/nap.js */
+window.WUFFLET = window.WUFFLET || {};
+
+(function (W) {
+  var IDLE_NAP_SEC = 10.0;
+  var RETURN_GREET_MS = 20000;
+  var hiddenAt = 0;
+  var lastReturnGreetAt = 0;
+  var wokeFromNapAt = 0;
+  var bound = false;
+
+  function hasOpenModal() {
+    var ids = ['portalModal', 'adoptModal', 'dog2Modal'];
+    for (var i = 0; i < ids.length; i++) {
+      var el = document.getElementById(ids[i]);
+      if (el && !el.hidden) return true;
+    }
+    return false;
+  }
+
+  function isBlocked(st, dog) {
+    if (!dog || dog.health === 'DECEASED' || dog.health === 'SICK' || dog.health === 'CRITICAL') return true;
+    if (dog.overfedSec > 0) return true;
+    if (W.tour && W.tour.isActive && W.tour.isActive()) return true;
+    if (W.health && W.health.rainbow && W.health.rainbow.active) return true;
+    if (W.sheet && W.sheet.isOpen && W.sheet.isOpen()) return true;
+    if (W.phone && W.phone.isVisible && W.phone.isVisible()) return true;
+    if (hasOpenModal()) return true;
+    if (st.timeWarp > 1) return true;
+    var nightOrAuto = (W.state.isInSleepWindow(st.simMinutes) || st.autoNap) && st.wakeOverrideSec <= 0;
+    if (nightOrAuto) return true;
+    return false;
+  }
+
+  function isBusyAction(pet) {
+    var a = pet.action;
+    return a === 'fetch' || a === 'feed' || a === 'walk' || a === 'bath' ||
+      a === 'vet' || a === 'med' || a === 'zoomies' || a === 'tilt' ||
+      a === 'bury' || a === 'pair' || a === 'wake_greet';
+  }
+
+  function wakeAndGreet(opts) {
+    opts = opts || {};
+    var st = W.state.get(), dog = W.state.activeDog(), pet = W.pet.data;
+    if (!dog || dog.health === 'DECEASED') return false;
+    if (dog.overfedSec > 0) {
+      W.pet.say('Too full…', 2.4);
+      return false;
+    }
+    var wasNap = !!st.idleNap;
+    var wasSleep = (st.mood === 'SLEEPING' || pet.sleepState !== 'out');
+    st.idleNap = false;
+    st.idleSec = 0;
+    if (W.state.isInSleepWindow(st.simMinutes) || st.autoNap) {
+      st.wakeOverrideSec = Math.max(st.wakeOverrideSec, 600);
+    }
+    var awayMs = st.simNow - (st.awaySince || st.lastActiveAt || st.simNow);
+    st.awaySince = 0;
+    if (W.traits) W.traits.recordInteraction(dog, st);
+    W.pet.clearActiveSeq();
+    if (W.pairPlay) W.pairPlay.clear();
+    pet.queuedBall = null;
+    pet.dreamActive = 0;
+    pet.sleepState = 'out';
+    if (wasSleep) { pet.x = 14; pet.y = 62; pet.dir = 1; }
+    if (W.dog2 && st.dogs.length > 1 && st.dogs[1].health !== 'DECEASED') {
+      var a1 = W.dog2.actor;
+      a1.sleepState = 'out';
+      a1.bubbleTimer = 0;
+      if (wasSleep) { a1.x = 22; a1.y = 60; a1.dir = 1; }
+      a1.tx = 54;
+      a1.action = 'stretch';
+      a1.actionTimer = 0.55;
+    }
+    W.state.evaluateMood();
+    if (W.traits) W.traits.onEvent(dog, 'greet', st);
+    W.state.markDailyGreet();
+    W.state.applyDelta({ love: 8 });
+    var wantBurst = awayMs >= 2 * 3600000 && dog.health === 'FINE' && !opts.noBurst;
+    pet.action = 'wake_greet';
+    pet.actionTimer = 4.8;
+    pet.tx = (st.dogs.length > 1) ? 24 : 34;
+    pet.ty = 62;
+    pet.wakeGreet = { phase: 'stretch', timer: 0, burst: wantBurst, greeted: false };
+    W.state.addLog((wasNap ? 'Woke from nap' : 'Woke up') + ' -> Greeting (+8 Love)');
+    if (W.audio) W.audio.play('greet');
+    if (W.sheet) W.sheet.refreshHint();
+    if (W.ui) W.ui.sync();
+    return true;
+  }
+
+  function updateWakeGreet(pet, dt, st) {
+    var wg = pet.wakeGreet;
+    if (!wg) { pet.action = 'idle'; pet.actionTimer = 0; return; }
+    wg.timer += dt;
+    if (wg.phase === 'stretch') {
+      pet.dir = 1;
+      pet.x += (16 - pet.x) * Math.min(1, dt * 8);
+      pet.y = 62;
+      if (wg.timer >= 0.55) {
+        wg.phase = 'run';
+        wg.timer = 0;
+        if (W.dog2 && st.dogs.length > 1 && st.dogs[1].health !== 'DECEASED') {
+          W.dog2.actor.action = 'greet';
+          W.dog2.actor.actionTimer = 3.8;
+          W.dog2.actor.tx = 54;
+        }
+      }
+    } else if (wg.phase === 'run') {
+      var dx = pet.tx - pet.x;
+      if (Math.abs(dx) > 1.5 && wg.timer < 0.8) {
+        pet.dir = dx >= 0 ? 1 : -1;
+        pet.x += Math.sign(dx) * Math.min(Math.abs(dx), 52 * dt);
+        pet.y = 62;
+      } else {
+        pet.x = pet.tx;
+        pet.y = 62;
+        wg.phase = 'greet';
+        wg.timer = 0;
+        if (!wg.greeted) {
+          wg.greeted = true;
+          if (wg.burst && W.quirks) {
+            pet.wakeGreet = null;
+            W.quirks.start('welcome_burst', true);
+            return;
+          }
+          var greet = W.state.getGreetingText();
+          W.pet.say(greet, 4.2);
+          W.pet.spawn('heart', pet.x + 12, pet.y - 2, 0, -11, 1.4);
+          pet.perkTimer = 1.0;
+        }
+      }
+    } else {
+      pet.y = 62;
+      if (wg.timer >= 3.6) {
+        pet.wakeGreet = null;
+        pet.action = 'idle';
+        pet.actionTimer = 0;
+      }
+    }
+  }
+
+  function step(dt, st, dog, pet) {
+    if (isBlocked(st, dog)) {
+      st.idleSec = 0;
+      if (st.idleNap) { st.idleNap = false; W.state.evaluateMood(); if (W.sheet) W.sheet.refreshHint(); }
+      return;
+    }
+    if (st.idleNap) return;
+    if (isBusyAction(pet)) { st.idleSec = 0; return; }
+    st.idleSec = (st.idleSec || 0) + dt;
+    if (st.idleSec >= IDLE_NAP_SEC && (pet.action === 'idle' || pet.action === 'quirk')) {
+      st.idleNap = true;
+      W.pet.clearActiveSeq();
+      if (W.pairPlay) W.pairPlay.clear();
+      pet.action = 'idle';
+      pet.actionTimer = 0;
+      W.state.evaluateMood();
+      W.state.addLog(dog.name + ' curled up for a nap');
+      if (W.sheet) W.sheet.refreshHint();
+      if (W.ui) W.ui.sync();
+    }
+  }
+
+  function noteActivity(wakeIfNap) {
+    var st = W.state ? W.state.get() : null;
+    if (!st) return false;
+    st.idleSec = 0;
+    if (wakeIfNap && st.idleNap) {
+      wokeFromNapAt = Date.now();
+      return wakeAndGreet();
+    }
+    return false;
+  }
+
+  function triggerReturnGreeting() {
+    var now = Date.now();
+    if (now - lastReturnGreetAt < 800) return;
+    var st = W.state ? W.state.get() : null;
+    var dog = W.state ? W.state.activeDog() : null;
+    if (!st || !dog || dog.health === 'DECEASED' || dog.health === 'SICK' || dog.health === 'CRITICAL') return;
+    if (W.tour && W.tour.isActive && W.tour.isActive()) return;
+    if (W.health && W.health.rainbow && W.health.rainbow.active) return;
+    if (hasOpenModal()) return;
+    lastReturnGreetAt = now;
+    st.idleSec = 0;
+    if (st.mood === 'SLEEPING' || st.idleNap) wakeAndGreet();
+    else if (W.pet && W.pet.approach) W.pet.approach();
+  }
+
+  function bindLifecycle() {
+    if (bound) return;
+    bound = true;
+
+    document.addEventListener('pointerdown', function (ev) {
+      var st = W.state ? W.state.get() : null;
+      if (!st) return;
+      st.idleSec = 0;
+      if (!st.idleNap) return;
+      if (W.tour && W.tour.isActive && W.tour.isActive()) return;
+      var target = ev.target;
+      var isMoreBtn = target && target.closest && target.closest('#btnPrimaryMore');
+      if (!isMoreBtn) wokeFromNapAt = Date.now();
+      wakeAndGreet();
+    }, true);
+
+    window.addEventListener('keydown', function (ev) {
+      var tag = ev.target && ev.target.tagName;
+      if (tag === 'INPUT' || tag === 'SELECT' || tag === 'TEXTAREA') return;
+      noteActivity(true);
+    }, true);
+
+    window.addEventListener('pagehide', function () { hiddenAt = Date.now(); });
+
+    document.addEventListener('visibilitychange', function () {
+      if (document.hidden) {
+        hiddenAt = Date.now();
+      } else {
+        var elapsed = hiddenAt ? (Date.now() - hiddenAt) : 0;
+        hiddenAt = 0;
+        if (elapsed >= RETURN_GREET_MS) triggerReturnGreeting();
+      }
+    });
+
+    window.addEventListener('pageshow', function (ev) {
+      if (ev && ev.persisted) triggerReturnGreeting();
+    });
+  }
+
+  W.nap = {
+    IDLE_NAP_SEC: IDLE_NAP_SEC,
+    step: step,
+    wakeAndGreet: wakeAndGreet,
+    updateWakeGreet: updateWakeGreet,
+    noteActivity: noteActivity,
+    triggerReturnGreeting: triggerReturnGreeting,
+    bindLifecycle: bindLifecycle,
+    wasJustWoken: function () { return Date.now() - wokeFromNapAt < 450; }
+  };
+})(window.WUFFLET);
+
+</script>
+  <script>
 /* js/main.js */
 window.WUFFLET = window.WUFFLET || {};
 
@@ -11243,7 +12000,8 @@ window.WUFFLET = window.WUFFLET || {};
   function renderFrame(dt) {
     var st = K.state.get(), w = K.weather.get();
     var hwMode = K.hw ? K.hw.getMode() : 'c';
-    var isSleeping = (st.mood === 'SLEEPING');
+    var d0 = st.dogs && st.dogs[0];
+    var isSleeping = (st.mood === 'SLEEPING' && !st.idleNap && !(d0 && d0.overfedSec > 0));
     var ipsHaze = K.hw ? K.hw.isIpsHaze() : true;
     var phase = K.world.getSkyPhase(st.simMinutes, w.sunriseMin, w.sunsetMin);
     var lanternOn = (phase === 'night' || phase === 'dusk' || w.condition === 'fog' || w.condition === 'storm');
@@ -11302,7 +12060,7 @@ window.WUFFLET = window.WUFFLET || {};
     if (K.seasons) K.seasons.update(dt, stNow, wNow, skyPh);
     if (K.diary) K.diary.checkDay(stNow, wNow);
     if (K.health) K.health.updateRainbow(dt);
-    if (res.prevMood === 'SLEEPING' && res.mood !== 'SLEEPING' && (!K.tour || !K.tour.isActive())) {
+    if (res.prevMood === 'SLEEPING' && res.mood !== 'SLEEPING' && (!K.tour || !K.tour.isActive()) && K.pet.data.action !== 'wake_greet' && K.pet.data.action !== 'fetch') {
       K.pet.data.sleepState = 'out';
       if (K.dog2) K.dog2.actor.sleepState = 'out';
       K.pet.data.action = 'stretch'; K.pet.data.actionTimer = 2.4;
@@ -11346,6 +12104,7 @@ window.WUFFLET = window.WUFFLET || {};
     K.input.init();
     if (K.motion) K.motion.init();
     if (K.sheet) K.sheet.init();
+    if (K.nap) K.nap.bindLifecycle();
     if (K.tour) K.tour.init();
     if (K.hw) K.hw.init(function () { forceRender = true; renderFrame(0); });
     K.ui.init();
